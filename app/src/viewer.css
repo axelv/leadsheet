@@ -21,8 +21,14 @@ body { font-family: system-ui, -apple-system, sans-serif; color: #1d1d1f; line-h
 .bar .song-trigger { min-width: 14rem; justify-content: space-between; }
 .bar .open { margin-left: auto; }
 
-/* two independently scrolling columns under the bar */
-.shell { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 20rem; }
+/* two independently scrolling columns under the bar, split by a handle that
+   resizes the chord panel (ui-sdk Resizable lays them out as a flex row) */
+.shell { flex: 1; min-height: 0; }
+/* undo ui-sdk's demo look for a resizable group: it's the page, not a card */
+.shell[data-slot="resizable"] { border: 0; border-radius: 0; font-size: inherit; min-height: 0; }
+.shell > .pane { display: grid; grid-template-rows: minmax(0, 1fr); padding: 0; }
+.pane-handle { width: 1px; background: var(--line); cursor: col-resize; position: relative; z-index: 5; outline: none; transition: background-color .15s, box-shadow .15s; }
+.pane-handle[data-hovering], .pane-handle[data-dragging], .pane-handle:focus-visible { background: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .song-pane { position: relative; min-height: 0; }
 .scroller { position: relative; height: 100%; overflow-y: auto; scroll-behavior: smooth; }
 .content { max-width: 46rem; margin: 0 auto; padding: 1.5rem 2rem 45vh 2.75rem; }
@@ -51,7 +57,7 @@ pre.tab { font-size: .85rem; }
 .ch.hl { background: #fbe3d6; border-radius: 3px; }
 
 /* side panel */
-.panel { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); padding: 1rem .9rem 2rem; }
+.panel { min-height: 0; overflow-y: auto; background: var(--panel); padding: 1rem .9rem 2rem; }
 .panel h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: #6b6b66; margin: 0 0 .5rem; }
 .ctl { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: .7rem .75rem .75rem; margin-bottom: 1.1rem; }
 .ctl + .ctl { margin-top: -.5rem; }
@@ -124,11 +130,14 @@ pre.tab { font-size: .85rem; }
   .bar { position: sticky; top: 0; }
   .bar .brand { display: none; }
   .bar .song-trigger { min-width: 0; flex: 1; }
-  .shell { display: block; }
+  /* !important: the resizable group sets display: flex inline */
+  .shell { display: block !important; }
+  .shell > .pane { display: block; }
+  .pane-handle { display: none; }
   .scroller { height: auto; overflow: visible; }
   .content { padding: 1rem 1rem 2rem; }
   .toc { display: none; }
-  .panel { border-left: 0; border-top: 1px solid var(--line); }
+  .panel { border-top: 1px solid var(--line); }
 }
 
 /* a remembered song that can't be read right now */
