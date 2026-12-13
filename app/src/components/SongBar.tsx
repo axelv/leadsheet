@@ -1,0 +1,60 @@
+import { For } from 'solid-js';
+import { Button } from '@ui-sdk/solid/button';
+import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from '@ui-sdk/solid/select';
+
+export type SongEntry = { id: string; label: string };
+
+type Props = {
+  songs: SongEntry[];
+  current: string;
+  onSelect: (id: string) => void;
+  onStep: (delta: number) => void;
+  onOpen: () => Promise<void>;
+};
+
+const Chevron = (props: { dir: 'left' | 'right' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d={props.dir === 'left' ? 'm15 18-6-6 6-6' : 'm9 18 6-6-6-6'} />
+  </svg>
+);
+
+/** Top bar: song picker with previous/next, and opening local files. */
+export function SongBar(props: Props) {
+  const items = () => props.songs.map((s) => ({ value: s.id, label: s.label }));
+
+  return (
+    <header class="bar">
+      <span class="brand">Leadsheet</span>
+      <Button aria-label="Previous song" title="Previous song" onClick={() => props.onStep(-1)}>
+        <Chevron dir="left" />
+      </Button>
+      <Select
+        items={items()}
+        value={props.current}
+        onValueChange={(v) => {
+          if (v !== null) props.onSelect(v);
+        }}
+      >
+        <SelectTrigger class="song-trigger" aria-label="Song">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <For each={items()}>
+            {(item) => (
+              <SelectItem value={item.value}>
+                {item.label}
+                <SelectItemIndicator />
+              </SelectItem>
+            )}
+          </For>
+        </SelectContent>
+      </Select>
+      <Button aria-label="Next song" title="Next song" onClick={() => props.onStep(1)}>
+        <Chevron dir="right" />
+      </Button>
+      <Button class="open" onClick={props.onOpen}>
+        Open songs…
+      </Button>
+    </header>
+  );
+}

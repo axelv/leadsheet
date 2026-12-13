@@ -4,3 +4,5 @@ research/
 # the band's songs stay private; only the demo is published
 songs/*
 !songs/demo.md
+# the app's agent skills are part of the project
+!/app/.claude/

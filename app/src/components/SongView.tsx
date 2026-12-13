@@ -1,0 +1,127 @@
+import { createEffect, createStore, For, onSettled } from 'solid-js';
+import { chordKey } from '../lib/chords';
+import type { Heading, Song } from '../lib/song';
+import type { View } from '../lib/view';
+
+type Props = {
+  /** Changes when another song is opened, to scroll back to the top. */
+  songId: string;
+  song: Song;
+  view: View;
+  activeChord: string | null;
+  onChordHover: (key: string | null) => void;
+};
+
+/**
+ * The song itself, with a section scrubber on its left edge: ticks mark each
+ * section, the tinted bar is the visible part, and hovering the edge opens a
+ * contents list to jump from.
+ */
+export function SongView(props: Props) {
+  let scroller!: HTMLElement;
+  let content!: HTMLDivElement;
+  const [toc, setToc] = createStore({ ticks: [] as number[], viewTop: 0, viewHeight: 100, current: '' });
+
+  // headings of sections hidden by the view switches leave the contents list
+  const visible = (h: Heading) =>
+    !(h.section === 'guitar' && !props.view.guitar) && !(h.section === 'tabs' && !props.view.tabs);
+
+  function measure() {
+    if (!scroller || !content) return;
+    const total = Math.max(scroller.scrollHeight, 1);
+    const heads = props.song.headings
+      .filter(visible)
+      .map((h) => ({ h, el: content.querySelector<HTMLElement>(`#${h.id}`) }))
+      .filter((x): x is { h: Heading; el: HTMLElement } => !!x.el);
+    // the section whose heading has passed the top quarter of the view is the current one
+    const line = scroller.scrollTop + scroller.clientHeight * 0.25;
+    let current = heads[0]?.h.id ?? '';
+    for (const { h, el } of heads) if (el.offsetTop <= line) current = h.id;
+    setToc((t) => {
+      t.ticks = heads.filter(({ h }) => h.level === 2).map(({ el }) => (el.offsetTop / total) * 100);
+      t.viewTop = (scroller.scrollTop / total) * 100;
+      t.viewHeight = (scroller.clientHeight / total) * 100;
+      t.current = current;
+    });
+  }
+
+  onSettled(() => {
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  });
+
+  createEffect(
+    () => props.songId,
+    () => {
+      scroller.scrollTop = 0;
+    },
+  );
+
+  // re-measure once the new song or view has been laid out
+  createEffect(
+    () => [props.song.html, props.view.guitar, props.view.tabs, props.view.lyricchords, props.view.piano],
+    () => {
+      requestAnimationFrame(measure);
+    },
+  );
+
+  // hover a chord in the song to find it in the panel, and the reverse
+  createEffect(
+    () => [props.activeChord, props.song.html] as const,
+    ([key]) => {
+      content.querySelectorAll('.ch.hl').forEach((e) => e.classList.remove('hl'));
+      if (!key) return;
+      content.querySelectorAll<HTMLElement>('.ch[data-chord]').forEach((e) => {
+        if (chordKey(e.dataset.chord!) === key) e.classList.add('hl');
+      });
+    },
+  );
+
+  const jump = (id: string) => {
+    const el = content.querySelector<HTMLElement>(`#${id}`);
+    if (el) scroller.scrollTo({ top: el.offsetTop - 12 });
+  };
+
+  return (
+    <div class="song-pane">
+      <nav class="toc" aria-label="Song sections">
+        <div class="rail">
+          <For each={toc.ticks}>{(top) => <span class="tick" style={{ top: `${top.toFixed(2)}%` }} />}</For>
+          <span class="view" style={{ top: `${toc.viewTop}%`, height: `${toc.viewHeight}%` }} />
+        </div>
+        <div class="list">
+          <For each={props.song.headings.filter(visible)}>
+            {(h) => (
+              <button
+                type="button"
+                class={{ title: h.level === 1, current: toc.current === h.id }}
+                onClick={() => jump(h.id)}
+              >
+                {h.text}
+              </button>
+            )}
+          </For>
+        </div>
+      </nav>
+      <main class="scroller" ref={scroller} onScroll={measure}>
+        <div
+          class="content"
+          ref={content}
+          // eslint-disable-next-line solid/no-innerhtml -- song HTML is sanitized in lib/song.ts
+          innerHTML={props.song.html}
+          onMouseOver={(e) => {
+            const el = (e.target as Element).closest<HTMLElement>('.ch[data-chord]');
+            if (el) {
+              const key = chordKey(el.dataset.chord!);
+              props.onChordHover(key);
+              document.querySelector(`.panel .pc[data-chord="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+          }}
+          onMouseOut={(e) => {
+            if ((e.target as Element).closest('.ch[data-chord]')) props.onChordHover(null);
+          }}
+        />
+      </main>
+    </div>
+  );
+}

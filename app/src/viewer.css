@@ -1,0 +1,132 @@
+/* Ported from the original viewer's index.html styles. */
+:root {
+  color-scheme: light;
+  --accent: #b4441f;
+  --line: #e4e4e0;
+  --panel: #f7f7f4;
+  --bar-h: 3.1rem;
+  --ui-primary: #b4441f;
+  --ui-ring: #b4441f;
+  --ui-radius: 6px;
+}
+html, body { height: 100%; margin: 0; }
+body { font-family: system-ui, -apple-system, sans-serif; color: #1d1d1f; line-height: 1.5; }
+
+.viewer { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
+.viewer.dragging { outline: 3px dashed var(--accent); outline-offset: -6px; }
+
+/* top bar: song picker, always visible */
+.bar { flex: none; height: var(--bar-h); display: flex; align-items: center; gap: .5rem; padding: 0 1rem; border-bottom: 1px solid var(--line); background: #fff; z-index: 10; }
+.bar .brand { font-weight: 700; letter-spacing: .01em; margin-right: .75rem; white-space: nowrap; }
+.bar .song-trigger { min-width: 14rem; justify-content: space-between; }
+.bar .open { margin-left: auto; }
+
+/* two independently scrolling columns under the bar */
+.shell { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 20rem; }
+.song-pane { position: relative; min-height: 0; }
+.scroller { position: relative; height: 100%; overflow-y: auto; scroll-behavior: smooth; }
+.content { max-width: 46rem; margin: 0 auto; padding: 1.5rem 2rem 45vh 2.75rem; }
+.content h1 { margin-top: 0; }
+.content h2 { font-size: 1.1rem; margin: 1.6rem 0 .4rem; border-bottom: 1px solid #ddd; padding-bottom: .2rem; }
+.content pre { background: #f6f6f4; padding: .8rem 1rem; border-radius: 6px; overflow-x: auto; }
+.content pre, .content code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .9rem; line-height: 1.35; }
+.content table { border-collapse: collapse; }
+.content td, .content th { padding: .25rem .5rem; text-align: center; }
+.content td img { width: 160px; }
+.content blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid #ccc; color: #555; }
+
+/* chord sheets */
+.sheet { font-size: 1.05rem; margin: .4rem 0 1rem; }
+.sheet .row { line-height: 1.45; }
+.sheet .row.blank { height: .8em; }
+.sheet .seg { display: inline-block; vertical-align: bottom; white-space: pre; }
+.sheet .seg .c { display: block; padding-right: .5em; line-height: 1.2; }
+.sheet .seg .l { display: block; }
+.sheet .chords-only { display: flex; flex-wrap: wrap; gap: .3em 1em; margin: .15rem 0; }
+.ch { color: var(--accent); font-weight: 650; white-space: nowrap; }
+.ch sup { font-size: .68em; font-weight: 600; margin-left: .05em; vertical-align: .55em; line-height: 0; }
+.ann { color: #888; font-style: italic; font-size: .9em; }
+pre.tab { font-size: .85rem; }
+.ch[data-chord] { cursor: pointer; }
+.ch.hl { background: #fbe3d6; border-radius: 3px; }
+
+/* side panel */
+.panel { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); padding: 1rem .9rem 2rem; }
+.panel h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: #6b6b66; margin: 0 0 .5rem; }
+.ctl { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: .7rem .75rem .75rem; margin-bottom: 1.1rem; }
+.ctl + .ctl { margin-top: -.5rem; }
+.ctl .row { display: flex; align-items: center; gap: .5rem; }
+.ctl .row [data-slot="select-trigger"] { margin-left: auto; }
+.ctl .title { font-weight: 600; font-size: .9rem; }
+.ctl .hint { font-size: .72rem; color: #6b6b66; margin: .3rem 0 0; }
+.pc { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .6rem .45rem; margin-bottom: .6rem; transition: box-shadow .15s, border-color .15s; }
+.pc.active { border-color: var(--accent); box-shadow: 0 0 0 2px #fbe3d6; }
+.pc .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .3rem; }
+.pc .top .ch { font-size: 1.05rem; }
+.pc .notes { font-size: .8rem; color: #555; }
+.pc .notes .bassnote { color: #2a6fb0; font-weight: 600; }
+.kbd { display: block; }
+.kbd .k.w { fill: #fff; stroke: #888; stroke-width: .6; }
+.kbd .k.b { fill: #222; stroke: #222; stroke-width: .6; }
+.kbd .k.on { fill: #e0703f; }
+.kbd .k.b.on { fill: var(--accent); stroke: #7a2c12; }
+.kbd .k.bass { fill: #6aa3d8; }
+.kbd .k.b.bass { fill: #2a6fb0; }
+.kbd .cl { font-size: 5px; fill: #999; text-anchor: middle; font-family: system-ui, sans-serif; }
+.pc .unknown, .panel .unknown { font-size: .8rem; color: #777; font-style: italic; }
+
+/* guitar chord boxes */
+.gchords { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; margin: .6rem 0 1rem; }
+.gchords figure { margin: 0; text-align: center; }
+.gchords figcaption { margin-bottom: .1rem; }
+.gdia .fr { stroke: #999; stroke-width: .8; }
+.gdia .st { stroke: #555; stroke-width: .8; }
+.gdia .nut { fill: #333; }
+.gdia .dt { fill: var(--accent); }
+.gdia .op { fill: none; stroke: #333; stroke-width: 1.1; }
+.gdia .mx { font: 10px system-ui, sans-serif; fill: #333; }
+.gdia .fn { font: 8px system-ui, sans-serif; fill: #666; }
+.gdia .dn { font: 6.5px system-ui, sans-serif; fill: #fff; font-weight: 600; }
+.pc .gwrap { display: flex; justify-content: center; margin-top: .4rem; padding-top: .35rem; border-top: 1px dashed var(--line); }
+.pc .gdia { width: 105px; height: auto; }
+.pc .sounds { font-size: .75rem; color: #6b6b66; margin: -.15rem 0 .25rem; }
+.unplayable { font-size: .75rem; color: #777; font-style: italic; }
+
+/* view switches */
+.toggles { display: grid; gap: .15rem; }
+.toggles label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .1rem; font-size: .9rem; cursor: pointer; user-select: none; }
+
+/* section scrubber on the song's left edge; expands to a contents list on hover */
+.toc { position: absolute; left: 0; top: 0; bottom: 0; width: 1.4rem; z-index: 5; transition: width .15s, box-shadow .15s, background .15s; overflow: hidden; }
+.toc .rail { position: absolute; left: .55rem; top: .75rem; bottom: .75rem; width: 2px; background: var(--line); border-radius: 1px; }
+.toc .tick { position: absolute; left: -2px; width: 6px; height: 2px; background: #b9b9b2; }
+.toc .view { position: absolute; left: -2px; width: 6px; background: var(--accent); opacity: .35; border-radius: 3px; min-height: 6px; }
+.toc .list { opacity: 0; pointer-events: none; padding: .75rem .5rem .75rem 1.5rem; transition: opacity .12s; max-height: 100%; overflow-y: auto; box-sizing: border-box; }
+.toc .list button { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; font-size: .88rem; padding: .22rem .5rem; border-radius: 5px; color: #444; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toc .list button.title { font-weight: 700; color: #1d1d1f; }
+.toc .list button:hover { background: #f3efe9; }
+.toc .list button.current { color: var(--accent); background: #fdf1ea; font-weight: 600; }
+.toc:hover, .toc:focus-within { width: 15rem; background: #fff; box-shadow: 4px 0 18px rgba(0,0,0,.08); }
+.toc:hover .list, .toc:focus-within .list { opacity: 1; pointer-events: auto; }
+.toc:hover .rail, .toc:focus-within .rail { opacity: 0; }
+
+/* view switches hide parts of the song and panel */
+.hide-lyricchords .sheet .seg .c, .hide-lyricchords .sheet .chords-only { display: none; }
+.hide-piano .pc .kbdwrap, .hide-piano .pc .notes, .hide-piano .pc .unknown, .hide-piano .pc .sounds { display: none; }
+.hide-piano .pc:not(.has-guitar) { display: none; }
+.hide-piano .pc .gwrap { border-top: none; margin-top: 0; }
+.hide-guitar .pc .gwrap, .hide-guitar .sec-guitar { display: none; }
+.hide-tabs .sec-tabs, .hide-tabs pre.tab { display: none; }
+
+/* narrow screens: one normal page scroll, panel under the song, no scrubber */
+@media (max-width: 800px) {
+  .viewer { height: auto; overflow: visible; display: block; }
+  .bar { position: sticky; top: 0; }
+  .bar .brand { display: none; }
+  .bar .song-trigger { min-width: 0; flex: 1; }
+  .shell { display: block; }
+  .scroller { height: auto; overflow: visible; }
+  .content { padding: 1rem 1rem 2rem; }
+  .toc { display: none; }
+  .panel { border-left: 0; border-top: 1px solid var(--line); }
+}

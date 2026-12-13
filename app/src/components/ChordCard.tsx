@@ -1,0 +1,69 @@
+import { Show } from 'solid-js';
+import { chordKey, transpose } from '../lib/chords';
+import { diagramSVG, shiftFrets, type Frets } from '../lib/guitar';
+import { chordNotes, keyboardSVG } from '../lib/piano';
+import { ChordName } from './ChordName';
+import { Markup } from './Markup';
+
+type Props = {
+  /** The chord as written in the song. */
+  chord: string;
+  /** Song capo minus chosen capo: how far to move the shape you play. */
+  shift: number;
+  /** The capo the song is written for: the piano plays the sounding chord. */
+  songCapo: number;
+  /** Whether a capo other than "none" is chosen. */
+  capoOn: boolean;
+  shape: Frets | undefined;
+  active: boolean;
+  onHover: (key: string | null) => void;
+};
+
+/** One chord in the side panel: its name, piano keys and guitar box. */
+export function ChordCard(props: Props) {
+  const concert = () => transpose(props.chord, props.songCapo); // what it sounds like
+  const piano = () => chordNotes(concert());
+  const frets = () => (props.shape ? shiftFrets(props.shape, props.shift) : undefined);
+
+  return (
+    <div
+      class={['pc', { 'has-guitar': !!props.shape, active: props.active }]}
+      data-chord={chordKey(props.chord)}
+      onMouseEnter={() => props.onHover(chordKey(props.chord))}
+      onMouseLeave={() => props.onHover(null)}
+    >
+      <div class="top">
+        <span class="ch">
+          <ChordName chord={transpose(props.chord, props.shift)} />
+        </span>
+        <span class="notes">
+          <Show when={piano()}>
+            {(c) => (
+              <>
+                <Show when={c().bass !== null}>
+                  <span class="bassnote">{c().names[0]}</span> /{' '}
+                </Show>
+                {c()
+                  .names.slice(c().bass !== null ? 1 : 0)
+                  .join(' ')}
+              </>
+            )}
+          </Show>
+        </span>
+      </div>
+      <Show when={props.capoOn && piano()}>
+        <div class="sounds">
+          Sounds as <ChordName chord={concert()} /> (piano)
+        </div>
+      </Show>
+      <Show when={piano()} fallback={<div class="unknown">Can’t work out this chord.</div>}>
+        {(c) => <Markup class="kbdwrap" html={keyboardSVG(c())} />}
+      </Show>
+      <Show when={frets() !== undefined}>
+        <Show when={frets()} fallback={<div class="gwrap unplayable">This shape doesn’t fit below the capo.</div>}>
+          {(f) => <Markup class="gwrap" html={diagramSVG(f())} />}
+        </Show>
+      </Show>
+    </div>
+  );
+}
