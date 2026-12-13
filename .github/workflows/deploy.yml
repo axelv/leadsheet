@@ -33,7 +33,14 @@ jobs:
           cache-dependency-path: app/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm test
+      # Google Drive: the OAuth web client ID, and the project number and API key
+      # for the Google Picker (none is a secret): repository variables
       - run: pnpm build --base /leadsheet/
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_APP_ID: ${{ vars.VITE_GOOGLE_APP_ID }}
+          VITE_GOOGLE_API_KEY: ${{ vars.VITE_GOOGLE_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: app/dist/client

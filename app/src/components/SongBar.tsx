@@ -10,8 +10,12 @@ type Props = {
   onSelect: (id: string) => void;
   onStep: (delta: number) => void;
   onOpen: () => Promise<void>;
+  /** Pick songs in the Google Picker; absent when this build has no Picker set up. */
+  onOpenDrive?: () => Promise<void>;
   /** Forget the current song; absent for the built-in demo. */
   onRemove?: () => void;
+  /** Where to edit the current song (a Google Doc or Drive file), opened in a new tab. */
+  edit?: { url: string; label: string };
 };
 
 const Chevron = (props: { dir: 'left' | 'right' }) => (
@@ -20,7 +24,7 @@ const Chevron = (props: { dir: 'left' | 'right' }) => (
   </svg>
 );
 
-/** Top bar: song picker with previous/next, and opening local files. */
+/** Top bar: song picker with previous/next, and opening local files or Drive files. */
 export function SongBar(props: Props) {
   const items = () => props.songs.map((s) => ({ value: s.id, label: s.label }));
 
@@ -63,9 +67,25 @@ export function SongBar(props: Props) {
           </Button>
         )}
       </Show>
-      <Button class="open" onClick={props.onOpen}>
-        Open songs…
+      <Show when={props.edit}>
+        {(edit) => (
+          <Button class="edit" render={(p) => <a {...p} href={edit().url} target="_blank" rel="noopener noreferrer" />}>
+            {edit().label}
+          </Button>
+        )}
+      </Show>
+      <Button class="open" aria-label="Open songs" onClick={props.onOpen}>
+        <span class="long">Open songs…</span>
+        <span class="short">Open…</span>
       </Button>
+      <Show when={props.onOpenDrive}>
+        {(onOpenDrive) => (
+          <Button aria-label="Open songs from Google Drive" onClick={() => onOpenDrive()()}>
+            <span class="long">From Google Drive…</span>
+            <span class="short">Drive…</span>
+          </Button>
+        )}
+      </Show>
     </header>
   );
 }
