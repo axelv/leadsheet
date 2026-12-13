@@ -10,6 +10,7 @@ Leadsheet opens songs stored in Google Drive: Google Docs (one song per Doc, or 
   - a table whose header row is `chord | E | A | D | G | B | e` → a ```` ```guitar ```` block;
   - bold → `**…**`.
   If the Docs API refuses the token (403/404), the app falls back to Drive `files.export` as `text/markdown` and says so above the song.
+- **Google Picker.** When Drive answers 403/404 for a song (a `?doc=` link to a file this account never opened with Leadsheet), the song shows "Give Leadsheet access". It opens the Google Picker showing only that file (`DocsView.setFileIds`); picking it grants `drive.file` access to it, and the song loads. "From Google Drive…" in the top bar opens the Picker on Docs and `.md` files, so members can add songs without a link; picked files join the song list. The Picker is loaded from `https://apis.google.com/js/api.js` (`gapi.load('picker')`) and uses the same GIS token.
 - **Remembered.** Drive songs are remembered by file ID only (localStorage `leadsheet-drive`), the same way local files are remembered by handle. Their text is fetched again on every visit, and again when you return to the tab.
 
 ### Client ID
@@ -21,9 +22,19 @@ The OAuth web client ID comes from the Vite env var `VITE_GOOGLE_CLIENT_ID`. It 
 
 Without it the app works as before; Drive songs show "no Google client ID".
 
+### Picker settings
+
+The Picker needs two more Vite env vars, set the same way as the client ID (`.env.local`, and repository variables for GitHub Pages; `deploy.yml` passes them to the build). Neither is a secret: both end up in the page.
+
+- `VITE_GOOGLE_APP_ID`: the Cloud project number of `leadsheet-app-o310` (digits, not the project ID). The Picker's `setAppId` needs it for `drive.file` grants.
+- `VITE_GOOGLE_API_KEY`: a browser API key, passed to `setDeveloperKey`. Restrict it to the Google Picker API, and to the websites `https://axelv.github.io/*`, `http://localhost:3000/*` and `https://docs.google.com/*` (Google says the Picker reports "API developer key is invalid" without the last one).
+
+Enable the Google Picker API in the project. Without both vars, the Picker buttons don't show and a 403/404 says to use "Open with" instead.
+
 ### Limits
 
-- `drive.file` only covers files the user opened with Leadsheet (or created with it). A `?doc=` link to a Doc that account never opened through "Open with" gets a 404, and the app says to open it once from Drive. To let members add songs without "Open with", add the Google Picker (it grants `drive.file` access per picked file). The Picker needs an API key and the project number.
+- `drive.file` only covers files the user opened with Leadsheet, created with it, or picked in the Google Picker. A `?doc=` link to a Doc that account never opened that way gets a 404; with the Picker set up, one click on "Give Leadsheet access" and one pick fix it, once per file and account. Without the Picker settings, the app says to open the file once from Drive.
+- The Picker only shows files the account can already open: someone must share the Doc with each band member first.
 - "Open with" only exists in Drive on the web, not in the Drive mobile apps. On a phone, use a `?doc=` link or the remembered song list.
 
 ### Tests

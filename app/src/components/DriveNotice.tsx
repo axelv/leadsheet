@@ -1,4 +1,4 @@
-import { Match, Switch } from 'solid-js';
+import { Match, Show, Switch } from 'solid-js';
 import { Button } from '@ui-sdk/solid/button';
 
 type Props = {
@@ -6,6 +6,8 @@ type Props = {
   status: 'signin' | 'loading' | 'error';
   message?: string;
   onSignIn: () => Promise<void>;
+  /** Open the Google Picker to give Leadsheet access to this file (Drive answered 403/404). */
+  onGrant?: () => Promise<void>;
   onRemove: () => void;
 };
 
@@ -26,7 +28,9 @@ export function DriveNotice(props: Props) {
           </Match>
           <Match when={props.status === 'error'}>
             <p>{props.message}</p>
-            <Button onClick={props.onSignIn}>Try again</Button>{' '}
+            <Show when={props.onGrant} fallback={<Button onClick={props.onSignIn}>Try again</Button>}>
+              {(onGrant) => <Button onClick={() => onGrant()()}>Give Leadsheet access</Button>}
+            </Show>{' '}
             <Button onClick={() => props.onRemove()}>Remove from list</Button>
           </Match>
         </Switch>

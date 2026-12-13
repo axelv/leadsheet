@@ -10,6 +10,8 @@ type Props = {
   onSelect: (id: string) => void;
   onStep: (delta: number) => void;
   onOpen: () => Promise<void>;
+  /** Pick songs in the Google Picker; absent when this build has no Picker set up. */
+  onOpenDrive?: () => Promise<void>;
   /** Forget the current song; absent for the built-in demo. */
   onRemove?: () => void;
   /** Where to edit the current song (a Google Doc or Drive file), opened in a new tab. */
@@ -22,7 +24,7 @@ const Chevron = (props: { dir: 'left' | 'right' }) => (
   </svg>
 );
 
-/** Top bar: song picker with previous/next, and opening local files. */
+/** Top bar: song picker with previous/next, and opening local files or Drive files. */
 export function SongBar(props: Props) {
   const items = () => props.songs.map((s) => ({ value: s.id, label: s.label }));
 
@@ -75,6 +77,9 @@ export function SongBar(props: Props) {
       <Button class="open" onClick={props.onOpen}>
         Open songs…
       </Button>
+      <Show when={props.onOpenDrive}>
+        {(onOpenDrive) => <Button onClick={() => onOpenDrive()()}>From Google Drive…</Button>}
+      </Show>
     </header>
   );
 }

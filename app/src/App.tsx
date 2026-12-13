@@ -6,7 +6,7 @@ import { DriveNotice } from './components/DriveNotice';
 import { FileNotice } from './components/FileNotice';
 import { SongBar } from './components/SongBar';
 import { SongView } from './components/SongView';
-import { DriveError, fetchDriveSongs, hasToken, loadGis, signIn } from './lib/drive';
+import { canPick, DriveError, fetchDriveSongs, hasToken, loadGis, pickDriveFiles, signIn } from './lib/drive';
 import {
   forget,
   forgetDrive,
@@ -38,7 +38,7 @@ type SongFile = {
   status: 'ok' | 'locked' | 'missing' | 'signin' | 'loading' | 'error';
   handle?: FileSystemFileHandle;
   /** Set for songs from Google Drive. */
-  drive?: { fileId: string; editUrl?: string; isDoc?: boolean; note?: string; error?: string };
+  drive?: { fileId: string; editUrl?: string; isDoc?: boolean; note?: string; error?: string; needsAccess?: boolean };
 };
 
 // a Drive file is one song, or one song per tab of a Doc
@@ -145,12 +145,13 @@ export default function App() {
 
   // ------------------------------------------------------------ Google Drive
 
-  const setDriveStatus = (fileId: string, status: SongFile['status'], error?: string) =>
+  const setDriveStatus = (fileId: string, status: SongFile['status'], error?: string, needsAccess = false) =>
     setSongs((list) => {
       for (const s of list) {
         if (s.drive?.fileId !== fileId) continue;
         s.status = status;
         s.drive.error = error;
+        s.drive.needsAccess = needsAccess;
       }
     });
 
@@ -199,7 +200,7 @@ export default function App() {
     } catch (e) {
       if (quiet) return;
       const err = e instanceof DriveError ? e : new DriveError('Couldn’t reach Google Drive. Check the connection and try again.');
-      setDriveStatus(fileId, err.needsSignIn ? 'signin' : 'error', err.message);
+      setDriveStatus(fileId, err.needsSignIn ? 'signin' : 'error', err.message, err.needsAccess);
     }
   };
 
@@ -216,6 +217,31 @@ export default function App() {
       return;
     }
     await Promise.all(waiting.map((id) => loadDrive(id)));
+  };
+
+  /**
+   * A click: open the Google Picker, which grants Leadsheet access to the files
+   * picked. `fileId`: the song waiting for access, shown alone in the Picker.
+   * Picked files are read and join the list; the first one picked is shown.
+   */
+  const pickDrive = async (fileId?: string) => {
+    let picked;
+    try {
+      picked = await pickDriveFiles(fileId, accountHint);
+    } catch (e) {
+      const message = e instanceof DriveError ? e.message : 'The Google file picker didn’t work. Try again.';
+      if (fileId) setDriveStatus(fileId, 'error', message, true);
+      else alert(message);
+      return;
+    }
+    if (!picked.length) return;
+    for (const f of picked) {
+      addDrive(f.id, fileName(f.name));
+      rememberDrive(f.id, fileName(f.name));
+    }
+    // the requested file stays shown when it was picked; else the first picked
+    if (!picked.some((f) => f.id === fileId)) select(driveId(picked[0].id));
+    await Promise.all(picked.map((f) => loadDrive(f.id)));
   };
 
   // Drive's "Open with" (or a ?doc= link) names the files to show
@@ -319,6 +345,7 @@ export default function App() {
         onSelect={select}
         onStep={step}
         onOpen={open}
+        onOpenDrive={canPick ? () => pickDrive() : undefined}
         onRemove={current().id === 'demo.md' ? undefined : () => remove(current().id)}
         edit={
           current().drive?.editUrl
@@ -350,6 +377,7 @@ export default function App() {
                   status={current().status === 'loading' ? 'loading' : current().status === 'error' ? 'error' : 'signin'}
                   message={current().drive?.error}
                   onSignIn={connect}
+                  onGrant={canPick && current().drive?.needsAccess ? () => pickDrive(current().drive!.fileId) : undefined}
                   onRemove={() => remove(current().id)}
                 />
               ) : (

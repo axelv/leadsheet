@@ -1,4 +1,8 @@
 interface ImportMetaEnv {
   /** OAuth 2.0 web client ID for Google Drive (see .env.example). */
   readonly VITE_GOOGLE_CLIENT_ID?: string;
+  /** Cloud project number, for the Google Picker's setAppId (see .env.example). */
+  readonly VITE_GOOGLE_APP_ID?: string;
+  /** Browser API key restricted to the Google Picker API (see .env.example). */
+  readonly VITE_GOOGLE_API_KEY?: string;
 }

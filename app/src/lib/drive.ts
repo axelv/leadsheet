@@ -6,13 +6,24 @@
 // The OAuth web client ID comes from VITE_GOOGLE_CLIENT_ID (see app/README.md).
 // Scopes: drive.file (only the files the user opens with the app) and
 // drive.install (the app shows up in Drive's "Open with").
+//
+// The Google Picker grants drive.file access to the files a user picks, so a
+// shared ?doc= link works for a file never opened through "Open with". It
+// needs the Cloud project number (VITE_GOOGLE_APP_ID) and a browser API key
+// restricted to the Picker API (VITE_GOOGLE_API_KEY).
 
 import { docToSongs, type GoogleDoc } from './docToMarkdown';
 
 export const CLIENT_ID: string = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '';
 const SCOPES = ['https://www.googleapis.com/auth/drive.file', 'https://www.googleapis.com/auth/drive.install'];
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
+const GAPI_SRC = 'https://apis.google.com/js/api.js';
+export const APP_ID: string = import.meta.env.VITE_GOOGLE_APP_ID ?? '';
+const API_KEY: string = import.meta.env.VITE_GOOGLE_API_KEY ?? '';
+/** Whether this build can show the Google Picker. */
+export const canPick = !!(CLIENT_ID && APP_ID && API_KEY);
 const DOC_MIME = 'application/vnd.google-apps.document';
+const MD_MIMES = ['text/markdown', 'text/x-markdown'];
 
 // ------------------------------------------------------------------ sign-in
 
@@ -34,9 +45,39 @@ declare global {
           hasGrantedAllScopes(r: TokenResponse, ...scopes: string[]): boolean;
         };
       };
+      picker?: PickerNamespace;
     };
+    gapi?: { load(name: string, callback: { callback: () => void; onerror: () => void }): void };
   }
 }
+
+// the parts of google.picker that Leadsheet uses
+type DocsView = {
+  setFileIds(ids: string): DocsView;
+  setMimeTypes(types: string): DocsView;
+  setMode(mode: string): DocsView;
+  setIncludeFolders(on: boolean): DocsView;
+};
+type PickerBuilder = {
+  setAppId(id: string): PickerBuilder;
+  setDeveloperKey(key: string): PickerBuilder;
+  setOAuthToken(token: string): PickerBuilder;
+  addView(view: DocsView): PickerBuilder;
+  enableFeature(feature: string): PickerBuilder;
+  setTitle(title: string): PickerBuilder;
+  setCallback(cb: (data: Record<string, unknown>) => void): PickerBuilder;
+  build(): { setVisible(on: boolean): void };
+};
+type PickerNamespace = {
+  DocsView: new (viewId?: string) => DocsView;
+  PickerBuilder: new () => PickerBuilder;
+  ViewId: { DOCS: string };
+  DocsViewMode: { LIST: string };
+  Feature: { MULTISELECT_ENABLED: string };
+  Action: { PICKED: string; CANCEL: string };
+  Response: { ACTION: string; DOCUMENTS: string };
+  Document: { ID: string; NAME: string; MIME_TYPE: string };
+};
 
 let gis: Promise<void> | undefined;
 
@@ -93,6 +134,64 @@ export async function signIn(hint?: string): Promise<void> {
   token = { value: response.access_token, expires: Date.now() + Number(response.expires_in ?? 3600) * 1000 };
 }
 
+// ------------------------------------------------------------------- picker
+
+let gapiLoad: Promise<PickerNamespace> | undefined;
+
+/** Load the Picker (api.js, then gapi.load('picker')). */
+function loadPicker(): Promise<PickerNamespace> {
+  gapiLoad ??= new Promise<PickerNamespace>((resolve, reject) => {
+    const fail = () => {
+      gapiLoad = undefined;
+      reject(new DriveError('Couldn’t load the Google file picker. Check the connection and try again.'));
+    };
+    const ready = () => window.gapi!.load('picker', { callback: () => resolve(window.google!.picker!), onerror: fail });
+    if (window.gapi) return ready();
+    const script = document.createElement('script');
+    script.src = GAPI_SRC;
+    script.async = true;
+    script.onload = ready;
+    script.onerror = fail;
+    document.head.append(script);
+  });
+  return gapiLoad;
+}
+
+/**
+ * Let the user pick Drive files in the Google Picker, which grants Leadsheet
+ * (drive.file) access to them. `fileId`: show only that file, the one a link
+ * asked for. Resolves with the picked files, or [] when the user cancels.
+ * Signs in first if needed (`hint`: the Google account to suggest), so call it from a click.
+ */
+export async function pickDriveFiles(fileId?: string, hint?: string): Promise<DriveFile[]> {
+  if (!canPick) throw new DriveError('This copy of Leadsheet has no Google Picker set up (VITE_GOOGLE_APP_ID, VITE_GOOGLE_API_KEY).');
+  // start loading the Picker while the sign-in popup is open
+  const loading = loadPicker();
+  await signIn(hint);
+  const picker = await loading;
+  const view = new picker.DocsView(picker.ViewId.DOCS).setMode(picker.DocsViewMode.LIST);
+  if (fileId) view.setFileIds(fileId);
+  else view.setMimeTypes([DOC_MIME, ...MD_MIMES].join(',')).setIncludeFolders(true);
+  return new Promise<DriveFile[]>((resolve) => {
+    new picker.PickerBuilder()
+      .setAppId(APP_ID)
+      .setDeveloperKey(API_KEY)
+      .setOAuthToken(token!.value)
+      .addView(view)
+      .enableFeature(picker.Feature.MULTISELECT_ENABLED)
+      .setTitle(fileId ? 'Give Leadsheet access to this song' : 'Open songs from Google Drive')
+      .setCallback((data) => {
+        const action = data[picker.Response.ACTION];
+        if (action === picker.Action.CANCEL) resolve([]);
+        if (action !== picker.Action.PICKED) return;
+        const docs = (data[picker.Response.DOCUMENTS] ?? []) as Record<string, string>[];
+        resolve(docs.map((d) => ({ id: d[picker.Document.ID], name: d[picker.Document.NAME], mimeType: d[picker.Document.MIME_TYPE] })));
+      })
+      .build()
+      .setVisible(true);
+  });
+}
+
 // ----------------------------------------------------------------- fetching
 
 export class DriveError extends Error {
@@ -106,6 +205,10 @@ export class DriveError extends Error {
   /** The token expired or was revoked: signing in again fixes it. */
   get needsSignIn() {
     return this.status === 401;
+  }
+  /** Drive won't show the file to Leadsheet: the Picker can grant access. */
+  get needsAccess() {
+    return this.status === 403 || this.status === 404;
   }
 }
 
@@ -196,7 +299,9 @@ export async function fetchDriveSongs(fileId: string): Promise<{ file: DriveFile
 function explain(e: unknown): unknown {
   if (e instanceof DriveError && (e.status === 403 || e.status === 404)) {
     return new DriveError(
-      'Leadsheet can’t see this file yet. Open it once from Google Drive (right-click → Open with → Leadsheet), or ask its owner to share it with you.',
+      canPick
+        ? 'Leadsheet can’t see this file yet. Click “Give Leadsheet access” and pick it in the Google window. If it isn’t there, ask its owner to share it with you.'
+        : 'Leadsheet can’t see this file yet. Open it once from Google Drive (right-click → Open with → Leadsheet), or ask its owner to share it with you.',
       e.status,
     );
   }
