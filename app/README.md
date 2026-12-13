@@ -1,3 +1,35 @@
+## Google Drive ("Open with")
+
+Leadsheet opens songs stored in Google Drive: Google Docs (one song per Doc, or one per tab) and `.md` files.
+
+- **Launch.** Drive's "Open with → Leadsheet" calls `https://axelv.github.io/leadsheet/?state={…}` ([integrate-open](https://developers.google.com/workspace/drive/api/guides/integrate-open)). The app reads `exportIds` (Docs) or `ids` (`.md`) and `userId`, then rewrites the address to `?doc=<id>`, a plain link you can bookmark or share. `?doc=<id>` works as a direct link too, but only for files the account has opened with Leadsheet before (see "Limits").
+- **Sign-in.** Google Identity Services token model, browser only. Scopes: `drive.file` and `drive.install`, both non-sensitive. The token lives in memory, so each visit needs one click on "Sign in with Google". After the first consent, that click usually shows no prompt.
+- **Fetching.** `.md` files are read with Drive `files.get?alt=media`. Docs are read with Docs API `documents.get?includeTabsContent=true` and converted by `src/lib/docToMarkdown.ts`:
+  - Title / Heading 1 → `#`, Heading 2 → `##`;
+  - consecutive monospace paragraphs (Courier New, Roboto Mono, …) → a ```` ```text ```` block, with spaces kept;
+  - a table whose header row is `chord | E | A | D | G | B | e` → a ```` ```guitar ```` block;
+  - bold → `**…**`.
+  If the Docs API refuses the token (403/404), the app falls back to Drive `files.export` as `text/markdown` and says so above the song.
+- **Remembered.** Drive songs are remembered by file ID only (localStorage `leadsheet-drive`), the same way local files are remembered by handle. Their text is fetched again on every visit, and again when you return to the tab.
+
+### Client ID
+
+The OAuth web client ID comes from the Vite env var `VITE_GOOGLE_CLIENT_ID`. It is not a secret.
+
+- Local: copy `.env.example` to `.env.local` (gitignored) and fill it in.
+- GitHub Pages: set the repository variable `VITE_GOOGLE_CLIENT_ID` (Settings → Secrets and variables → Actions → Variables). `.github/workflows/deploy.yml` passes it to the build.
+
+Without it the app works as before; Drive songs show "no Google client ID".
+
+### Limits
+
+- `drive.file` only covers files the user opened with Leadsheet (or created with it). A `?doc=` link to a Doc that account never opened through "Open with" gets a 404, and the app says to open it once from Drive. To let members add songs without "Open with", add the Google Picker (it grants `drive.file` access per picked file). The Picker needs an API key and the project number.
+- "Open with" only exists in Drive on the web, not in the Drive mobile apps. On a phone, use a `?doc=` link or the remembered song list.
+
+### Tests
+
+`pnpm test` runs Node's test runner on `src/**/*.test.ts`. One test converts `src/lib/__fixtures__/demo-doc.json`, a `documents.get` response for the demo song as a Doc, and compares the result with `src/songs/demo.md`.
+
 ## Solid `bare` template
 
 The smallest useful Solid 2.0 app: `solid-js` + `@solidjs/web`, no router, no server dependencies.

@@ -12,6 +12,8 @@ type Props = {
   onOpen: () => Promise<void>;
   /** Forget the current song; absent for the built-in demo. */
   onRemove?: () => void;
+  /** Where to edit the current song (a Google Doc or Drive file), opened in a new tab. */
+  edit?: { url: string; label: string };
 };
 
 const Chevron = (props: { dir: 'left' | 'right' }) => (
@@ -60,6 +62,13 @@ export function SongBar(props: Props) {
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
+          </Button>
+        )}
+      </Show>
+      <Show when={props.edit}>
+        {(edit) => (
+          <Button class="edit" render={(p) => <a {...p} href={edit().url} target="_blank" rel="noopener noreferrer" />}>
+            {edit().label}
           </Button>
         )}
       </Show>

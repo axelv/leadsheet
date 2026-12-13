@@ -7,12 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "serve": "vite preview",
-    "lint": "oxlint src"
+    "lint": "oxlint src",
+    "test": "node --test 'src/**/*.test.ts'"
   },
   "license": "MIT",
   "devDependencies": {
     "@solidjs/diagnostics": "^2.0.0",
     "@solidjs/vite-plugin": "^3.0.0",
+    "@types/node": "^26.6.12",
     "eslint-plugin-solid": "~0.20.0",
     "oxlint": "~1.92.0",
     "typescript": "^7.0.2",
