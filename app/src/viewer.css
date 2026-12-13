@@ -22,6 +22,7 @@ body { font-family: system-ui, -apple-system, sans-serif; color: #1d1d1f; line-h
 .bar .open { margin-left: auto; }
 .bar .edit { margin-left: auto; text-decoration: none; }
 .bar .edit + .open { margin-left: 0; }
+.bar .short { display: none; }
 .drive-note { flex: none; margin: 0; padding: .35rem 1rem; font-size: .85rem; background: #fff6e5; border-bottom: 1px solid var(--line); }
 
 /* two independently scrolling columns under the bar, split by a handle that
@@ -133,6 +134,8 @@ pre.tab { font-size: .85rem; }
   .bar { position: sticky; top: 0; }
   .bar .brand { display: none; }
   .bar .song-trigger { min-width: 0; flex: 1; }
+  .bar .long { display: none; }
+  .bar .short { display: inline; }
   /* !important: the resizable group sets display: flex inline */
   .shell { display: block !important; }
   .shell > .pane { display: block; }

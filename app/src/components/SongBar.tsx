@@ -74,11 +74,17 @@ export function SongBar(props: Props) {
           </Button>
         )}
       </Show>
-      <Button class="open" onClick={props.onOpen}>
-        Open songs…
+      <Button class="open" aria-label="Open songs" onClick={props.onOpen}>
+        <span class="long">Open songs…</span>
+        <span class="short">Open…</span>
       </Button>
       <Show when={props.onOpenDrive}>
-        {(onOpenDrive) => <Button onClick={() => onOpenDrive()()}>From Google Drive…</Button>}
+        {(onOpenDrive) => (
+          <Button aria-label="Open songs from Google Drive" onClick={() => onOpenDrive()()}>
+            <span class="long">From Google Drive…</span>
+            <span class="short">Drive…</span>
+          </Button>
+        )}
       </Show>
     </header>
   );
