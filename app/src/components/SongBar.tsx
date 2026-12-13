@@ -1,4 +1,4 @@
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { Button } from '@ui-sdk/solid/button';
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectTrigger, SelectValue } from '@ui-sdk/solid/select';
 
@@ -10,6 +10,8 @@ type Props = {
   onSelect: (id: string) => void;
   onStep: (delta: number) => void;
   onOpen: () => Promise<void>;
+  /** Forget the current song; absent for the built-in demo. */
+  onRemove?: () => void;
 };
 
 const Chevron = (props: { dir: 'left' | 'right' }) => (
@@ -52,6 +54,15 @@ export function SongBar(props: Props) {
       <Button aria-label="Next song" title="Next song" onClick={() => props.onStep(1)}>
         <Chevron dir="right" />
       </Button>
+      <Show when={props.onRemove}>
+        {(onRemove) => (
+          <Button aria-label="Remove song from list" title="Remove song from list" onClick={() => onRemove()()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </Button>
+        )}
+      </Show>
       <Button class="open" onClick={props.onOpen}>
         Open songs…
       </Button>

@@ -1,21 +1,32 @@
 import '@ui-sdk/core/web.css';
-import { createMemo, createSignal, createStore, onSettled } from 'solid-js';
+import { createMemo, createSignal, createStore, onSettled, Show } from 'solid-js';
 import { ChordPanel } from './components/ChordPanel';
+import { FileNotice } from './components/FileNotice';
 import { SongBar } from './components/SongBar';
 import { SongView } from './components/SongView';
-import { droppedFiles, onLaunchFiles, pickFiles, registerServiceWorker, type LocalFile } from './lib/localFiles';
+import { forget, lastSong, loadRemembered, permission, remember, requestRead, setLastSong } from './lib/library';
+import { droppedFiles, onLaunchFiles, pickFiles, readHandle, registerServiceWorker, type LocalFile } from './lib/localFiles';
 import { parseSong } from './lib/song';
 import { loadView, saveView, type ViewKey } from './lib/view';
 import demo from './songs/demo.md?raw';
 import './viewer.css';
 
-type SongFile = { id: string; label: string; text: string };
+type SongFile = {
+  id: string;
+  label: string;
+  text: string;
+  /** ok: read; locked: the browser wants permission again; missing: the file is gone */
+  status: 'ok' | 'locked' | 'missing';
+  handle?: FileSystemFileHandle;
+};
 
 const label = (name: string, text: string) =>
   /^#\s+(.+)$/m.exec(text)?.[1].trim() || name.replace(/\.(md|markdown)$/i, '').replace(/[-_]/g, ' ');
 
 export default function App() {
-  const [songs, setSongs] = createStore<SongFile[]>([{ id: 'demo.md', label: label('demo.md', demo), text: demo }]);
+  const [songs, setSongs] = createStore<SongFile[]>([
+    { id: 'demo.md', label: label('demo.md', demo), text: demo, status: 'ok' },
+  ]);
   const [currentId, setCurrentId] = createSignal('demo.md');
   // null: use the capo the song is written for
   const [capoChoice, setCapoChoice] = createSignal<number | null>(null);
@@ -24,36 +35,82 @@ export default function App() {
   const [dragging, setDragging] = createSignal(false);
 
   const current = createMemo(() => songs.find((s) => s.id === currentId()) ?? songs[0]);
-  const written = createMemo(() => parseSong(current().text));
+  // a file that can't be read right now shows no chords, not the last ones read
+  const text = () => (current().status === 'ok' ? current().text : '');
+  const written = createMemo(() => parseSong(text()));
   const capo = () => capoChoice() ?? written().capo;
   // the song as displayed: chords renamed so it sounds the same with the chosen capo
   const shown = createMemo(() => {
     const shift = written().capo - capo();
-    return shift === 0 ? written() : parseSong(current().text, shift);
+    return shift === 0 ? written() : parseSong(text(), shift);
   });
+
+  const put = (entry: SongFile) =>
+    setSongs((list) => {
+      const i = list.findIndex((s) => s.id === entry.id);
+      if (i >= 0) list[i] = entry;
+      else list.push(entry);
+    });
+  const entry = (f: LocalFile): SongFile => ({ id: f.name, label: label(f.name, f.text), text: f.text, status: 'ok', handle: f.handle });
+
+  // read a remembered file again, so edits made elsewhere show up
+  const refresh = async (id: string) => {
+    const song = songs.find((s) => s.id === id);
+    if (!song?.handle || (await permission(song.handle)) !== 'granted') return;
+    try {
+      const f = await readHandle(song.handle);
+      if (f.text !== song.text || song.status !== 'ok') put(entry(f));
+    } catch {
+      put({ ...song, status: 'missing' });
+    }
+  };
 
   const select = (id: string) => {
     setCurrentId(id);
     setCapoChoice(null);
     setActiveChord(null);
+    setLastSong(id);
+    void refresh(id);
   };
   const step = (delta: number) => {
     const i = songs.findIndex((s) => s.id === currentId());
     select(songs[(i + delta + songs.length) % songs.length].id);
   };
 
-  // opened files join the list (a file with the same name replaces the old copy); show the first
+  // opened files join the list (a file with the same name replaces the old one); show the first
   const add = (files: LocalFile[]) => {
     if (!files.length) return;
-    setSongs((list) => {
-      for (const f of files) {
-        const entry = { id: f.name, label: label(f.name, f.text), text: f.text };
-        const i = list.findIndex((s) => s.id === f.name);
-        if (i >= 0) list[i] = entry;
-        else list.push(entry);
-      }
-    });
+    for (const f of files) put(entry(f));
+    void remember(files);
     select(files[0].name);
+  };
+
+  // after a browser restart, Chrome asks again before the app may read a remembered file
+  const unlock = async (song: SongFile) => {
+    if (song.handle && (await requestRead(song.handle))) await refresh(song.id);
+  };
+
+  const remove = (id: string) => {
+    if (id === 'demo.md') return;
+    const i = songs.findIndex((s) => s.id === id);
+    void forget(id);
+    setSongs((list) => {
+      list.splice(i, 1);
+    });
+    select(songs[Math.max(0, i - 1)].id);
+  };
+
+  // remembered files come back, read again from disk; the last song shown opens
+  const restore = async () => {
+    const remembered = await loadRemembered();
+    for (const { id, handle } of remembered) {
+      const base: SongFile = { id, label: label(id, ''), text: '', status: 'locked', handle };
+      if ((await permission(handle)) !== 'granted') put(base);
+      else await readHandle(handle).then((f) => put(entry(f)), () => put({ ...base, status: 'missing' }));
+    }
+    const last = lastSong();
+    // (the store may not show the songs just added yet, so check the loaded list)
+    if (last && remembered.some((r) => r.id === last)) select(last);
   };
 
   const setViewPart = (key: ViewKey, on: boolean) => {
@@ -68,7 +125,11 @@ export default function App() {
 
   onSettled(() => {
     registerServiceWorker();
-    onLaunchFiles(add);
+    void restore().then(() => onLaunchFiles(add));
+    // coming back to the app picks up edits made to the open song in the meantime
+    const onFocus = () => void refresh(currentId());
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
   });
 
   return (
@@ -102,15 +163,28 @@ export default function App() {
         onSelect={select}
         onStep={step}
         onOpen={open}
+        onRemove={current().id === 'demo.md' ? undefined : () => remove(current().id)}
       />
       <div class="shell">
-        <SongView
-          songId={current().id}
-          song={shown()}
-          view={view}
-          activeChord={activeChord()}
-          onChordHover={setActiveChord}
-        />
+        <Show
+          when={current().status === 'ok'}
+          fallback={
+            <FileNotice
+              name={current().id}
+              status={current().status === 'missing' ? 'missing' : 'locked'}
+              onUnlock={() => unlock(current())}
+              onRemove={() => remove(current().id)}
+            />
+          }
+        >
+          <SongView
+            songId={current().id}
+            song={shown()}
+            view={view}
+            activeChord={activeChord()}
+            onChordHover={setActiveChord}
+          />
+        </Show>
         <ChordPanel
           song={written()}
           capo={capo()}

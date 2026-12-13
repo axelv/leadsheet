@@ -130,3 +130,8 @@ pre.tab { font-size: .85rem; }
   .toc { display: none; }
   .panel { border-left: 0; border-top: 1px solid var(--line); }
 }
+
+/* a remembered song that can't be read right now */
+.notice { max-width: 32rem; margin: 3rem auto; padding: 0 2rem; }
+.notice h2 { font-size: 1.2rem; margin: 0 0 .5rem; }
+.notice p { color: #555; }
