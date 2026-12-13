@@ -18,6 +18,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # a normal build takes about a minute; stop a stuck one early
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: app
@@ -48,9 +50,14 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Pages can sit in its queue for a few minutes; don't wait past 10
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          # give up (and report) before the job timeout cuts it off, in ms
+          timeout: 480000
