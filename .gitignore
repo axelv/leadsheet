@@ -1,0 +1,6 @@
+.DS_Store
+.claude/
+research/
+# the band's songs stay private; only the demo is published
+songs/*
+!songs/demo.md

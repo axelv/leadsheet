@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Elephant – songs</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root { --accent: #b4441f; --line: #e4e4e0; --panel: #f7f7f4; --bar-h: 3.1rem; }
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, -apple-system, sans-serif; color: #1d1d1f; line-height: 1.5; display: flex; flex-direction: column; overflow: hidden; }
+  select { font-size: 1rem; padding: .3rem .5rem; }
+
+  /* top bar: song picker, always visible */
+  header.bar { flex: none; height: var(--bar-h); display: flex; align-items: center; gap: .5rem; padding: 0 1rem; border-bottom: 1px solid var(--line); background: #fff; z-index: 10; }
+  header.bar .brand { font-weight: 700; letter-spacing: .01em; margin-right: .75rem; white-space: nowrap; }
+  header.bar select { min-width: 14rem; }
+  header.bar button { font-size: 1rem; width: 2rem; height: 2rem; border: 1px solid #d6d6d0; border-radius: 6px; background: #fff; cursor: pointer; }
+  header.bar button:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* two independently scrolling columns under the bar */
+  .shell { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 20rem; }
+  .song-pane { position: relative; min-height: 0; }
+  #scroller { position: relative; height: 100%; overflow-y: auto; scroll-behavior: smooth; }
+  #content { max-width: 46rem; margin: 0 auto; padding: 1.5rem 2rem 45vh 2.75rem; }
+  h1 { margin-top: 0; }
+  h2 { font-size: 1.1rem; margin: 1.6rem 0 .4rem; border-bottom: 1px solid #ddd; padding-bottom: .2rem; }
+  pre { background: #f6f6f4; padding: .8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre, code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: .9rem; line-height: 1.35; }
+  table { border-collapse: collapse; }
+  td, th { padding: .25rem .5rem; text-align: center; }
+  td img { width: 160px; }
+  blockquote { margin: 0; padding-left: 1rem; border-left: 3px solid #ccc; color: #555; }
+
+  /* chord sheets */
+  .sheet { font-size: 1.05rem; margin: .4rem 0 1rem; }
+  .sheet .row { line-height: 1.45; }
+  .sheet .row.blank { height: .8em; }
+  .sheet .seg { display: inline-block; vertical-align: bottom; white-space: pre; }
+  .sheet .seg .c { display: block; padding-right: .5em; line-height: 1.2; }
+  .sheet .seg .l { display: block; }
+  .sheet .chords-only { display: flex; flex-wrap: wrap; gap: .3em 1em; margin: .15rem 0; }
+  .ch { color: #b4441f; font-weight: 650; white-space: nowrap; }
+  .ch sup { font-size: .68em; font-weight: 600; margin-left: .05em; vertical-align: .55em; line-height: 0; }
+  .ann { color: #888; font-style: italic; font-size: .9em; }
+  pre.tab { font-size: .85rem; }
+  .ch[data-chord] { cursor: pointer; }
+  .ch.hl { background: #fbe3d6; border-radius: 3px; }
+
+  /* side panel */
+  aside { min-height: 0; overflow-y: auto; border-left: 1px solid var(--line); background: var(--panel); padding: 1rem .9rem 2rem; }
+  aside h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: #777; margin: 0 0 .5rem; }
+  .ctl { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: .7rem .75rem .75rem; margin-bottom: 1.1rem; }
+  .ctl + .ctl { margin-top: -.5rem; }
+  .ctl .row { display: flex; align-items: center; gap: .5rem; }
+  .ctl label.title { font-weight: 600; font-size: .9rem; }
+  .ctl select { font-size: .9rem; padding: .15rem .3rem; margin-left: auto; }
+  .ctl .hint { font-size: .72rem; color: #8a8a85; margin: .3rem 0 0; }
+  .pc { background: #fff; }
+  .pc { border: 1px solid #e4e4e0; border-radius: 8px; padding: .5rem .6rem .45rem; margin-bottom: .6rem; transition: box-shadow .15s, border-color .15s; }
+  .pc.active { border-color: #b4441f; box-shadow: 0 0 0 2px #fbe3d6; }
+  .pc .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .3rem; }
+  .pc .top .ch { font-size: 1.05rem; }
+  .pc .notes { font-size: .8rem; color: #555; }
+  .pc .notes .bassnote { color: #2a6fb0; font-weight: 600; }
+  .kbd { display: block; }
+  .kbd .k.w { fill: #fff; stroke: #888; stroke-width: .6; }
+  .kbd .k.b { fill: #222; stroke: #222; stroke-width: .6; }
+  .kbd .k.on { fill: #e0703f; }
+  .kbd .k.b.on { fill: #b4441f; stroke: #7a2c12; }
+  .kbd .k.bass { fill: #6aa3d8; }
+  .kbd .k.b.bass { fill: #2a6fb0; }
+  .kbd .cl { font-size: 5px; fill: #999; text-anchor: middle; font-family: system-ui, sans-serif; }
+  .pc .unknown { font-size: .8rem; color: #999; font-style: italic; }
+  /* guitar chord boxes */
+  .gchords { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; margin: .6rem 0 1rem; }
+  .gchords figure { margin: 0; text-align: center; }
+  .gchords figcaption { margin-bottom: .1rem; }
+  .gdia .fr { stroke: #999; stroke-width: .8; }
+  .gdia .st { stroke: #555; stroke-width: .8; }
+  .gdia .nut { fill: #333; }
+  .gdia .dt { fill: #b4441f; }
+  .gdia .op { fill: none; stroke: #333; stroke-width: 1.1; }
+  .gdia .mx { font: 10px system-ui, sans-serif; fill: #333; }
+  .gdia .fn { font: 8px system-ui, sans-serif; fill: #666; }
+  .gdia .dn { font: 6.5px system-ui, sans-serif; fill: #fff; font-weight: 600; }
+  .pc .gwrap { display: flex; justify-content: center; margin-top: .4rem; padding-top: .35rem; border-top: 1px dashed #e4e4e0; }
+  .pc .gdia { width: 105px; height: auto; }
+
+  .pc .sounds { font-size: .75rem; color: #777; margin: -.15rem 0 .25rem; }
+  .pc .unplayable { font-size: .75rem; color: #999; font-style: italic; }
+
+  /* view switches (in the panel) */
+  .toggles { display: grid; gap: .15rem; }
+  .toggles label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .1rem; font-size: .9rem; cursor: pointer; user-select: none; }
+  .toggles input { appearance: none; width: 2rem; height: 1.15rem; border-radius: 999px; background: #d4d4ce; position: relative; cursor: pointer; transition: background .15s; flex: none; margin: 0; }
+  .toggles input::after { content: ""; position: absolute; top: .15rem; left: .15rem; width: .85rem; height: .85rem; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .toggles input:checked { background: var(--accent); }
+  .toggles input:checked::after { transform: translateX(.85rem); }
+  .toggles input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  /* section scrubber on the song's left edge; expands to a contents list on hover */
+  .toc { position: absolute; left: 0; top: 0; bottom: 0; width: 1.4rem; z-index: 5; transition: width .15s, box-shadow .15s, background .15s; overflow: hidden; }
+  .toc .rail { position: absolute; left: .55rem; top: .75rem; bottom: .75rem; width: 2px; background: var(--line); border-radius: 1px; }
+  .toc .tick { position: absolute; left: -2px; width: 6px; height: 2px; background: #b9b9b2; }
+  .toc .view { position: absolute; left: -2px; width: 6px; background: var(--accent); opacity: .35; border-radius: 3px; min-height: 6px; }
+  .toc .list { opacity: 0; pointer-events: none; padding: .75rem .5rem .75rem 1.5rem; transition: opacity .12s; max-height: 100%; overflow-y: auto; box-sizing: border-box; }
+  .toc .list button { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; font-size: .88rem; padding: .22rem .5rem; border-radius: 5px; color: #444; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .toc .list button.title { font-weight: 700; color: #1d1d1f; }
+  .toc .list button:hover { background: #f3efe9; }
+  .toc .list button.current { color: var(--accent); background: #fdf1ea; font-weight: 600; }
+  .toc:hover, .toc:focus-within { width: 15rem; background: #fff; box-shadow: 4px 0 18px rgba(0,0,0,.08); }
+  .toc:hover .list, .toc:focus-within .list { opacity: 1; pointer-events: auto; }
+  .toc:hover .rail, .toc:focus-within .rail { opacity: 0; }
+
+  body.hide-lyricchords .sheet .seg .c, body.hide-lyricchords .sheet .chords-only { display: none; }
+  body.hide-piano .pc .kbd, body.hide-piano .pc .notes { display: none; }
+  body.hide-piano .pc:not(.has-guitar) { display: none; }
+  body.hide-piano .pc .gwrap { border-top: none; margin-top: 0; }
+  body.hide-guitar .pc .gwrap, body.hide-guitar .sec-guitar { display: none; }
+  body.hide-tabs .sec-tabs, body.hide-tabs pre.tab { display: none; }
+  /* with piano and guitar off the panel keeps just the capo control */
+  body.hide-piano.hide-guitar #cards { display: none; }
+
+  /* narrow screens: one normal page scroll, panel under the song, no scrubber */
+  @media (max-width: 800px) {
+    body { overflow: visible; display: block; }
+    header.bar { position: sticky; top: 0; }
+    header.bar .brand { display: none; }
+    header.bar select { min-width: 0; flex: 1; }
+    .shell { display: block; }
+    #scroller { height: auto; overflow: visible; }
+    #content { padding: 1rem 1rem 2rem; }
+    .toc { display: none; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>
+<script src="chords.js?v=2"></script>
+<script src="piano.js?v=2"></script>
+<script src="guitar.js?v=2"></script>
+</head>
+<body>
+<header class="bar">
+  <span class="brand">Ghost Elephant</span>
+  <button id="prev" title="Previous song" aria-label="Previous song">‹</button>
+  <select id="song" aria-label="Song"></select>
+  <button id="next" title="Next song" aria-label="Next song">›</button>
+</header>
+<div class="shell">
+  <div class="song-pane">
+    <nav class="toc" id="toc" aria-label="Song sections"><div class="rail"></div><div class="list"></div></nav>
+    <main id="scroller"><div id="content">Loading…</div></main>
+  </div>
+  <aside id="piano" aria-label="Chords and view settings">
+    <section class="ctl">
+      <div class="row"><label class="title" for="capo">Capo</label><select id="capo"></select></div>
+      <p class="hint">Changes how chords are shown, not the song file.</p>
+    </section>
+    <section class="ctl">
+      <h3>Show</h3>
+      <div class="toggles" role="group" aria-label="Show">
+        <label>Chords in lyrics <input type="checkbox" data-view="lyricchords" checked></label>
+        <label>Tabs <input type="checkbox" data-view="tabs" checked></label>
+        <label>Guitar chords <input type="checkbox" data-view="guitar" checked></label>
+        <label>Piano <input type="checkbox" data-view="piano" checked></label>
+      </div>
+    </section>
+    <div id="cards"></div>
+  </aside>
+</div>
+<!-- the song list lives in songs/songs.js (kept out of the public repo); without it, show the demo -->
+<script src="songs/songs.js"></script>
+<script>
+const SONGS = window.SONGS || ['demo'];
+// guitar shapes found in the current song, by chord name
+const guitarShapes = new Map();
+const chordKey = sym => sym.replace(/Maj/g, 'maj');
+
+// ```text blocks become chord sheets; other code blocks render as usual
+marked.use({
+  renderer: {
+    code(token, langArg) {
+      const text = typeof token === 'object' ? token.text : token;
+      const lang = typeof token === 'object' ? token.lang : langArg;
+      if (lang === 'text') return Chords.renderSheet(text);
+      if (lang === 'guitar') {
+        const shapes = Guitar.parseBlock(text);
+        shapes.forEach(g => guitarShapes.set(chordKey(g.name), g.frets));
+        return '<div class="gchords">' + shapes.map(g =>
+          `<figure data-frets="${JSON.stringify(g.frets)}"><figcaption>${Chords.chordHTML(g.name)}</figcaption>${Guitar.diagramSVG(g.frets)}</figure>`
+        ).join('') + '</div>';
+      }
+      return false;
+    }
+  }
+});
+
+const select = document.getElementById('song');
+const content = document.getElementById('content');
+const aside = document.getElementById('piano');
+const cards = document.getElementById('cards');
+const scroller = document.getElementById('scroller');
+const toc = document.getElementById('toc');
+
+// One piano card per distinct chord in the song, in order of first appearance.
+function buildAside() {
+  const seen = new Map();
+  content.querySelectorAll('.ch[data-chord]').forEach(el => {
+    const sym = chordKey(el.dataset.chord);   // "CMaj7" and "Cmaj7" share a card
+    if (!seen.has(sym)) seen.set(sym, el.innerHTML);
+  });
+  let html = '<h3>Chords</h3>';
+  if (!seen.size) html += '<p class="unknown">No chords in this song.</p>';
+  for (const [sym] of seen) {
+    const shown = Chords.transpose(sym, shift());          // name of the shape you play
+    const concert = Chords.transpose(sym, songCapo);       // what it sounds like
+    const label = Chords.chordInner(shown);
+    const c = Piano.chordNotes(concert);
+    const frets = guitarShapes.has(sym) ? shiftFrets(guitarShapes.get(sym), shift()) : undefined;
+    const notes = c
+      ? c.names.map((n, i) => (i === 0 && c.bass !== null ? `<span class="bassnote">${n}</span> /` : n)).join(' ')
+      : '';
+    html += `<div class="pc${guitarShapes.has(sym) ? ' has-guitar' : ''}" data-chord="${sym.replace(/"/g, '&quot;')}">
+      <div class="top"><span class="ch">${label}</span><span class="notes">${notes}</span></div>
+      ${capo && c ? `<div class="sounds">Sounds as ${Chords.chordInner(concert)} (piano)</div>` : ''}
+      ${c ? Piano.keyboardSVG(c) : '<div class="unknown">Can’t work out this chord.</div>'}
+      ${frets ? `<div class="gwrap">${Guitar.diagramSVG(frets)}</div>`
+        : frets === null ? '<div class="gwrap unplayable">This shape doesn’t fit below the capo.</div>' : ''}
+    </div>`;
+  }
+  cards.innerHTML = html;
+}
+
+// Hover a chord in the song to find it in the side panel, and the reverse.
+function focusChord(sym, scroll) {
+  aside.querySelectorAll('.pc.active').forEach(e => e.classList.remove('active'));
+  content.querySelectorAll('.ch.hl').forEach(e => e.classList.remove('hl'));
+  if (!sym) return;
+  const card = [...aside.querySelectorAll('.pc')].find(e => e.dataset.chord === sym);
+  if (card) {
+    card.classList.add('active');
+    if (scroll) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+  content.querySelectorAll('.ch[data-chord]').forEach(e => { if (chordKey(e.dataset.chord) === sym) e.classList.add('hl'); });
+}
+content.addEventListener('mouseover', e => {
+  const el = e.target.closest('.ch[data-chord]');
+  if (el) focusChord(chordKey(el.dataset.chord), true);
+});
+content.addEventListener('mouseout', e => {
+  if (e.target.closest('.ch[data-chord]')) focusChord(null);
+});
+aside.addEventListener('mouseover', e => {
+  const card = e.target.closest('.pc');
+  focusChord(card ? card.dataset.chord : null, false);
+});
+
+for (const s of SONGS) {
+  const o = document.createElement('option');
+  o.value = s;
+  o.textContent = s.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+  select.appendChild(o);
+}
+
+async function show(song) {
+  try {
+    // always revalidate, so edits to the markdown show up on reload
+    const res = await fetch(`songs/${song}.md`, { cache: 'no-cache' });
+    if (!res.ok) throw new Error(res.status);
+    guitarShapes.clear();
+    content.innerHTML = marked.parse(await res.text());
+    scroller.scrollTop = 0;
+    markSections();
+    Chords.typesetInlineChords(content, document);
+    // image paths in the markdown are relative to songs/
+    content.querySelectorAll('img').forEach(img => {
+      const src = img.getAttribute('src');
+      if (!/^(https?:|\/)/.test(src)) img.src = `songs/${src}`;
+    });
+    document.title = content.querySelector('h1')?.textContent || song;
+    songCapo = capo = detectCapo();
+    capoSelect.value = capo;
+    applyCapo();
+    buildToc();
+  } catch (e) {
+    content.textContent = `Could not load songs/${song}.md (${e.message}). Open this page through a local web server, not as a file.`;
+  }
+}
+
+// ---- capo ----
+// Chords in the files are written as played with the song's own capo (songCapo).
+// Picking another capo renames every chord so the song still sounds the same.
+const capoSelect = document.getElementById('capo');
+let songCapo = 0, capo = 0;
+const shift = () => songCapo - capo;
+for (let i = 0; i <= 9; i++) capoSelect.add(new Option(i === 0 ? 'none' : String(i), i));
+
+// Frets move with the capo; null when the shape would need frets below the capo.
+function shiftFrets(frets, n) {
+  const out = frets.map(f => (f === null ? null : f + n));
+  return out.some(f => f !== null && f < 0) ? null : out;
+}
+
+// "Capo 3" between the title and the first section sets the song's default.
+function detectCapo() {
+  for (const el of content.children) {
+    if (el.tagName === 'H1') continue;
+    if (el.tagName === 'H2' || el.matches('.sheet, pre')) break;
+    const m = /\bcapo\s*(\d+)/i.exec(el.textContent);
+    if (m) return +m[1];
+  }
+  return 0;
+}
+
+function applyCapo() {
+  const n = shift();
+  content.querySelectorAll('.ch[data-chord]').forEach(el => {
+    el.innerHTML = Chords.chordInner(Chords.transpose(el.dataset.chord, n));
+  });
+  content.querySelectorAll('figure[data-frets]').forEach(fig => {
+    const frets = shiftFrets(JSON.parse(fig.dataset.frets), n);
+    fig.querySelector('svg, .unplayable')?.remove();
+    fig.insertAdjacentHTML('beforeend', frets ? Guitar.diagramSVG(frets)
+      : '<div class="unplayable">Doesn’t fit below this capo</div>');
+  });
+  [...capoSelect.options].forEach(o => {
+    const i = +o.value;
+    o.textContent = (i === 0 ? 'none' : String(i)) + (i === songCapo ? ' (song)' : '');
+  });
+  buildAside();
+}
+
+capoSelect.addEventListener('change', () => {
+  capo = +capoSelect.value;
+  applyCapo();
+});
+
+// Tag whole "## ..." sections that hold only guitar boxes or only tabs, so the toggles
+// hide their heading and notes too.
+function markSections() {
+  let group = [];
+  const flush = () => {
+    const body = group.slice(1);
+    const blocks = body.filter(e => e.tagName !== 'P');
+    if (group[0]?.tagName === 'H2' && blocks.length) {
+      if (blocks.every(e => e.matches('.gchords'))) group.forEach(e => e.classList.add('sec-guitar'));
+      else if (blocks.every(e => e.matches('pre.tab'))) group.forEach(e => e.classList.add('sec-tabs'));
+    }
+    group = [];
+  };
+  for (const el of content.children) {
+    if (el.tagName === 'H2' || el.tagName === 'H1') flush();
+    group.push(el);
+  }
+  flush();
+}
+
+// View toggles, remembered between visits.
+const VIEW_KEY = 'leadsheet-view';
+const hidden = new Set(JSON.parse(localStorage.getItem(VIEW_KEY) || '[]'));
+document.querySelectorAll('.toggles input').forEach(box => {
+  const v = box.dataset.view;
+  box.checked = !hidden.has(v);
+  document.body.classList.toggle(`hide-${v}`, !box.checked);
+  box.addEventListener('change', () => {
+    box.checked ? hidden.delete(v) : hidden.add(v);
+    document.body.classList.toggle(`hide-${v}`, !box.checked);
+    localStorage.setItem(VIEW_KEY, JSON.stringify([...hidden]));
+    buildToc();
+  });
+});
+
+// ---- section scrubber / contents ----
+// Ticks on the left edge mark each section; the tinted bar is the visible part.
+// Hovering the edge opens the list; clicking jumps there.
+let tocItems = [];
+function buildToc() {
+  const heads = [...content.querySelectorAll('h1, h2')].filter(h => h.offsetParent !== null);
+  const rail = toc.querySelector('.rail'), list = toc.querySelector('.list');
+  const total = Math.max(scroller.scrollHeight, 1);
+  rail.innerHTML = heads.filter(h => h.tagName === 'H2')
+    .map(h => `<span class="tick" style="top:${(h.offsetTop / total * 100).toFixed(2)}%"></span>`).join('')
+    + '<span class="view"></span>';
+  list.innerHTML = '';
+  tocItems = heads.map(h => {
+    const b = document.createElement('button');
+    b.textContent = h.textContent;
+    if (h.tagName === 'H1') b.className = 'title';
+    b.addEventListener('click', () => scroller.scrollTo({ top: h.offsetTop - 12 }));
+    list.appendChild(b);
+    return { h, b };
+  });
+  updateToc();
+}
+function updateToc() {
+  const total = Math.max(scroller.scrollHeight, 1);
+  const view = toc.querySelector('.view');
+  if (view) {
+    view.style.top = (scroller.scrollTop / total * 100) + '%';
+    view.style.height = (scroller.clientHeight / total * 100) + '%';
+  }
+  let cur = tocItems[0];
+  // the section whose heading has passed the top quarter of the view is the current one
+  const line = scroller.scrollTop + scroller.clientHeight * 0.25;
+  for (const it of tocItems) if (it.h.offsetTop <= line) cur = it;
+  tocItems.forEach(it => it.b.classList.toggle('current', it === cur));
+}
+scroller.addEventListener('scroll', updateToc, { passive: true });
+window.addEventListener('resize', buildToc);
+
+const initial = new URLSearchParams(location.search).get('song');
+select.value = SONGS.includes(initial) ? initial : SONGS[0];
+function go(song) {
+  select.value = song;
+  history.replaceState(null, '', `?song=${song}`);
+  show(song);
+}
+select.addEventListener('change', () => go(select.value));
+const step = d => go(SONGS[(SONGS.indexOf(select.value) + d + SONGS.length) % SONGS.length]);
+document.getElementById('prev').addEventListener('click', () => step(-1));
+document.getElementById('next').addEventListener('click', () => step(1));
+show(select.value);
+</script>
+</body>
+</html>
