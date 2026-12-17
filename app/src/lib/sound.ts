@@ -5,7 +5,7 @@
 // public/samples/<instrument>/. In the dev server, instruments built from
 // MainStage's samples by `pnpm import-mainstage` (served from app/local/, never
 // built or deployed) take their place when present; elsewhere, "my sounds"
-// from a private bucket can (see mysounds.ts). The built-in instrument plays
+// from the sounds bucket do (see mysounds.ts). The built-in instrument plays
 // until the preferred one has loaded. A new chord releases the notes of the
 // one still ringing.
 
@@ -13,7 +13,7 @@ import type { FaustDspMeta, FaustPolyAudioWorkletNode, FaustPolyScriptProcessorN
 import { createSignal } from 'solid-js';
 import { transpose } from './chords';
 import type { Frets } from './guitar';
-import { fetchSound, hasSoundsToken, isCached, mySoundsWanted, signInForSounds } from './mysounds';
+import { fetchSound, mySoundsWanted } from './mysounds';
 import { chordNotes } from './piano';
 
 /** Open strings, low E to high e, as MIDI notes. */
@@ -63,13 +63,10 @@ function hasLocal(inst: Instrument): Promise<boolean> {
   return p;
 }
 
-/** Whether "my sounds" can load now: signed in, or the files already cached. */
-const canLoadMine = async (inst: Instrument) => wantsMine && (hasSoundsToken() || (await isCached(`${inst}/dsp-meta.json`)));
-
 /** The source to prefer over the built-in instrument, if any. */
 async function preferred(inst: Instrument): Promise<Source | null> {
   if (await hasLocal(inst)) return local(inst);
-  if (await canLoadMine(inst)) return mine(inst);
+  if (wantsMine) return mine(inst);
   return null;
 }
 
@@ -127,34 +124,24 @@ function getModules(inst: Instrument, src: Source) {
 // ------------------------------------------------------------------ my sounds
 
 const wantsMine = mySoundsWanted();
-export type MySoundsState = 'off' | 'signin' | 'loading' | 'ready' | 'error';
+export type MySoundsState = 'off' | 'loading' | 'ready' | 'error';
 const [mySoundsState, setMySoundsState] = createSignal<MySoundsState>(wantsMine ? 'loading' : 'off');
 const [mySoundsError, setMySoundsError] = createSignal('');
 /** Whether "my sounds" are on in this browser, and how far they've loaded. */
 export { mySoundsError, mySoundsState };
 
-async function loadMine() {
-  if (!(await canLoadMine('piano')) || !(await canLoadMine('guitar'))) return setMySoundsState('signin');
+/** Fetch "my sounds" (again, after an error). */
+export async function loadMySounds() {
+  if (!wantsMine) return;
+  setMySoundsError('');
   setMySoundsState('loading');
   try {
     await Promise.all([getModules('piano', mine('piano')), getModules('guitar', mine('guitar'))]);
     setMySoundsState('ready');
   } catch (e) {
     setMySoundsError(e instanceof Error ? e.message : String(e));
-    setMySoundsState(hasSoundsToken() ? 'error' : 'signin');
+    setMySoundsState('error');
   }
-}
-
-/** Sign in with the Google account allowed on the sounds bucket and load them. Opens a popup: call it from a click. */
-export async function loadMySounds() {
-  setMySoundsError('');
-  try {
-    await signInForSounds();
-  } catch (e) {
-    setMySoundsError(e instanceof Error ? e.message : String(e));
-    return;
-  }
-  await loadMine();
 }
 
 /** Fetch and compile the instruments ahead of the first click. */
@@ -165,7 +152,7 @@ export function preload() {
       if (yes) getModules(inst, local(inst)).catch(() => {});
     });
   }
-  if (wantsMine) void loadMine();
+  void loadMySounds();
 }
 
 // ---------------------------------------------------------------- the nodes

@@ -2,14 +2,12 @@
 #
 # The "my sounds" bucket holds instruments built from the owner's own MainStage
 # samples (app/scripts/import-mainstage.mjs, uploaded by `pnpm upload-mainstage`).
-# Apple's license allows playing those samples, not redistributing them, so the
-# bucket must stay private: public access prevention is enforced and only the
-# accounts in var.sound_readers can read it. The browser reads it through the
-# Cloud Storage JSON API, which needs no bucket CORS configuration.
-#
-# Not covered here (no Terraform resource for it): adding the scope
-# https://www.googleapis.com/auth/devstorage.read_only to the OAuth consent
-# screen (Google Auth Platform → Data access).
+# It is publicly readable so the app loads them by default with no sign-in:
+# Leadsheet has a single user for now. Apple's license allows playing those
+# samples, not redistributing them, so make it private again (enforce public
+# access prevention, drop allUsers) before anyone else uses Leadsheet. The
+# browser reads it through the Cloud Storage JSON API, which needs no bucket
+# CORS configuration.
 
 terraform {
   required_version = ">= 1.5"
@@ -37,7 +35,7 @@ resource "google_storage_bucket" "sounds" {
   location = var.location
 
   uniform_bucket_level_access = true
-  public_access_prevention    = "enforced"
+  public_access_prevention    = "inherited"
   # holds samples that can be rebuilt with `pnpm import-mainstage`
   force_destroy = true
 
@@ -48,7 +46,7 @@ resource "google_storage_bucket" "sounds" {
 resource "google_storage_bucket_iam_binding" "sound_readers" {
   bucket  = google_storage_bucket.sounds.name
   role    = "roles/storage.objectViewer"
-  members = [for email in var.sound_readers : "user:${email}"]
+  members = ["allUsers"]
 }
 
 output "sounds_bucket" {

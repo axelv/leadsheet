@@ -11,16 +11,6 @@ variable "location" {
 }
 
 variable "sounds_bucket" {
-  description = "Name of the private \"my sounds\" bucket (globally unique)."
+  description = "Name of the public \"my sounds\" bucket (globally unique)."
   type        = string
-}
-
-variable "sound_readers" {
-  description = "Google accounts allowed to read the sounds: only people licensed to use them (the MainStage owner)."
-  type        = list(string)
-
-  validation {
-    condition     = length(var.sound_readers) > 0 && alltrue([for e in var.sound_readers : can(regex("^[^@\\s]+@[^@\\s]+$", e))])
-    error_message = "List at least one Google account email."
-  }
 }

@@ -50,17 +50,14 @@ committed, built or deployed:
 
 - `pnpm import-mainstage` builds them into `local/` (git-ignored). The dev
   server plays them from there.
-- To use them on the deployed site too, keep them in a **private** Cloud
-  Storage bucket, defined with Terraform in `infra/` (`cp
-  terraform.tfvars.example terraform.tfvars`, fill it in, `terraform apply`).
-  Then add the scope `https://www.googleapis.com/auth/devstorage.read_only` to the OAuth
-  consent screen, set `VITE_SAMPLES_BUCKET` (`.env.local` and the repository
-  variable), then `pnpm upload-mainstage`. The upload refuses a bucket that
-  isn't locked against public access.
-- Open Leadsheet with `?mysounds=on` and click "Sign in to load" under My
-  sounds. The files are cached in that browser, so later visits need no
-  sign-in. `?mysounds=off` switches it off and drops the cache. Everyone else
-  hears the built-in sounds.
+- The deployed site plays them from a Cloud Storage bucket, defined with
+  Terraform in `infra/` (`cp terraform.tfvars.example terraform.tfvars`, fill
+  it in, `terraform apply`). Set `VITE_SAMPLES_BUCKET` (`.env.local` and the
+  repository variable), then `pnpm upload-mainstage`.
+- The bucket is **public** and the app loads it by default, with no sign-in,
+  because Leadsheet has a single user for now. Make it private again before
+  anyone else uses it. `?mysounds=off` switches them off in a browser (and
+  drops the cache); `?mysounds=on` turns them back on.
 
 ## Solid `bare` template
 
