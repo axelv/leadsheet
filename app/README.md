@@ -8,6 +8,7 @@ Leadsheet opens songs stored in Google Drive: Google Docs (one song per Doc, or 
   - Title / Heading 1 → `#`, Heading 2 → `##`;
   - consecutive monospace paragraphs (Courier New, Roboto Mono, …) → a ```` ```text ```` block, with spaces kept;
   - a table whose header row is `chord | E | A | D | G | B | e` → a ```` ```guitar ```` block;
+  - a table whose header row is `chord | piano` → a ```` ```piano ```` block (see "Piano voicings");
   - bold → `**…**`.
   If the Docs API refuses the token (403/404), the app falls back to Drive `files.export` as `text/markdown` and says so above the song.
 - **Google Picker.** When Drive answers 403/404 for a song (a `?doc=` link to a file this account never opened with Leadsheet), the song shows "Give Leadsheet access". It opens the Google Picker showing only that file (`DocsView.setFileIds`); picking it grants `drive.file` access to it, and the song loads. "From Google Drive…" in the top bar opens the Picker on Docs and `.md` files, so members can add songs without a link; picked files join the song list. The Picker is loaded from `https://apis.google.com/js/api.js` (`gapi.load('picker')`) and uses the same GIS token.
@@ -40,6 +41,31 @@ Enable the Google Picker API in the project. Without both vars, the Picker butto
 ### Tests
 
 `pnpm test` runs Node's test runner on `src/**/*.test.ts`. One test converts `src/lib/__fixtures__/demo-doc.json`, a `documents.get` response for the demo song as a Doc, and compares the result with `src/songs/demo.md`.
+
+## Piano voicings
+
+The piano plays a chord the way a pianist would: the bass (the root, or the note
+after the slash) low with the left hand, the other chord tones close together
+under a top note with the right hand. That top note is the lead tone.
+
+Set the lead tone for a chord in a ```` ```piano ```` block, once per song:
+
+````
+```piano
+Am7      top E5
+Dsus4    top D5
+Cmaj7    E3 G3 B3 C4
+```
+````
+
+- `top E5` voices the chord under E5. Notes are named with their octave: C4 is middle C.
+- A list of notes (`E3 G3 B3 C4`) is played exactly as written, with no extra bass.
+- Write the chords and notes as they appear in the song. With a capo, they move up with the chords, so the piano still plays at sounding pitch.
+
+Chords not in a block get a top note as close as possible to the previous chord's
+(in D4–D5), going through the song in the order the chords first appear. That keeps
+the lead line smooth. In a Google Doc, use a two-column table whose header row is
+`chord | piano`.
 
 ## My sounds (your own MainStage samples, private)
 

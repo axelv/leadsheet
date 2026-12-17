@@ -123,7 +123,10 @@ function pairRow(chordLine: string, lyric: string, shift: number) {
 export function renderSheet(text: string, shift = 0): string {
   const lines = text.replace(/\s+$/, '').split('\n');
   if (lines.some((l) => TAB_RE.test(l))) {
-    return `<pre class="tab">${esc(text.replace(/\s+$/, ''))}</pre>`;
+    // tabs stay monospace, columns kept; chord names over them are typeset and play like any other
+    const tabLine = (l: string) =>
+      isChordLine(l) && !TAB_RE.test(l) ? l.split(/(\s+)/).map((t) => (isChord(t) ? chordHTML(t, shift) : esc(t))).join('') : esc(l);
+    return `<pre class="tab">${lines.map(tabLine).join('\n')}</pre>`;
   }
   let html = '';
   for (let i = 0; i < lines.length; i++) {

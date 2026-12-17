@@ -14,7 +14,7 @@ import { createSignal } from 'solid-js';
 import { transpose } from './chords';
 import type { Frets } from './guitar';
 import { fetchSound, mySoundsWanted } from './mysounds';
-import { chordNotes } from './piano';
+import { chordNotes, type PianoChord } from './piano';
 
 /** Open strings, low E to high e, as MIDI notes. */
 export const TUNING = [40, 45, 50, 55, 59, 64];
@@ -286,15 +286,22 @@ export function playGuitar(frets: Frets, capo = 0) {
 
 /**
  * Play a chord as written in the song: on guitar when there is a shape for it
- * and `guitar` is preferred, else on piano. `songCapo` makes it sound at concert pitch.
+ * and `guitar` is preferred, else on piano, as `piano` voices it when given.
+ * `songCapo` makes it sound at concert pitch.
  * Returns false when the chord can't be played.
  */
-export function playChord(chord: string, songCapo: number, shape: Frets | undefined, guitar: boolean): boolean {
+export function playChord(
+  chord: string,
+  songCapo: number,
+  shape: Frets | undefined,
+  guitar: boolean,
+  piano?: PianoChord | null,
+): boolean {
   if (guitar && shape) {
     playGuitar(shape, songCapo);
     return true;
   }
-  const c = chordNotes(transpose(chord, songCapo));
+  const c = piano !== undefined ? piano : chordNotes(transpose(chord, songCapo));
   if (!c) return false;
   playPiano(c.notes, c.bass);
   return true;

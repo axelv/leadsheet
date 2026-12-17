@@ -78,13 +78,16 @@ pre.tab { font-size: .85rem; }
 .pc .top .ch { font-size: 1.05rem; }
 .pc .notes { font-size: .8rem; color: #555; }
 .pc .notes .bassnote { color: #2a6fb0; font-weight: 600; }
+.pc .notes .topnote { color: #7a2c12; font-weight: 600; }
 .kbd { display: block; }
 .kbd .k.w { fill: #fff; stroke: #888; stroke-width: .6; }
 .kbd .k.b { fill: #222; stroke: #222; stroke-width: .6; }
 .kbd .k.on { fill: #e0703f; }
-.kbd .k.b.on { fill: var(--accent); stroke: #7a2c12; }
+.kbd .k.b.on { fill: #e0703f; stroke: #7a2c12; }
 .kbd .k.bass { fill: #6aa3d8; }
 .kbd .k.b.bass { fill: #2a6fb0; }
+/* the top note (lead tone) stands out from the rest of the chord */
+.kbd .k.top, .kbd .k.b.top { fill: #7a2c12; stroke: #4f1a08; }
 .kbd .cl { font-size: 5px; fill: #999; text-anchor: middle; font-family: system-ui, sans-serif; }
 .pc .unknown, .panel .unknown { font-size: .8rem; color: #777; font-style: italic; }
 
@@ -102,6 +105,13 @@ pre.tab { font-size: .85rem; }
 .gchords { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; margin: .6rem 0 1rem; }
 .gchords figure { margin: 0; text-align: center; }
 .gchords figcaption { margin-bottom: .1rem; }
+.pchords { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; margin: .6rem 0 1rem; }
+.pchords .pnote { flex-basis: 100%; margin: 0; font-size: .8rem; color: #6b6b66; }
+.pchords figure { margin: 0; text-align: center; }
+.pchords .kbd { width: auto; height: 3rem; margin: 0 auto; }
+.pchords figcaption { margin-bottom: .2rem; }
+.pchords figure { cursor: pointer; }
+.pchords .pnotes { font-size: .75rem; color: #555; margin-top: .15rem; }
 .gdia .fr { stroke: #999; stroke-width: .8; }
 .gdia .st { stroke: #555; stroke-width: .8; }
 .gdia .nut { fill: #333; }
@@ -138,7 +148,9 @@ pre.tab { font-size: .85rem; }
 .hide-piano .pc .instr, .hide-piano .pc .notes, .hide-piano .pc .unknown, .hide-piano .pc .sounds { display: none; }
 .hide-piano .pc:not(.has-guitar) { display: none; }
 .hide-piano .pc .gwrap { border-top: none; margin-top: 0; }
+.pc .gwrap .std { font-size: .7rem; color: #777; font-style: italic; }
 .hide-guitar .pc .gwrap, .hide-guitar .sec-guitar { display: none; }
+.hide-piano .sec-piano, .hide-piano .pchords { display: none; }
 .hide-tabs .sec-tabs, .hide-tabs pre.tab { display: none; }
 
 /* narrow screens: one normal page scroll, panel under the song, no scrubber */

@@ -66,3 +66,48 @@ export function diagramSVG(frets: Frets): string {
   });
   return s + '</svg>';
 }
+
+// ------------------------------------------------------- standard shapes
+//
+// For chords a song gives no shape for: the usual open chord, else a barre
+// chord (E shape with the root on the low E string, or A shape on the A string,
+// whichever sits lower). Only plain triads, 7, maj7, m7 and sus chords; others
+// get null and play on the piano.
+
+const OPEN: Record<string, string> = {
+  C: 'x32010', A: 'x02220', G: '320003', E: '022100', D: 'xx0232', F: '133211',
+  Am: 'x02210', Em: '022000', Dm: 'xx0231', Bm: 'x24432',
+  C7: 'x32310', A7: 'x02020', G7: '320001', E7: '020100', D7: 'xx0212', B7: 'x21202',
+  Cmaj7: 'x32000', Amaj7: 'x02120', Gmaj7: '320002', Emaj7: '021100', Dmaj7: 'xx0222', Fmaj7: 'xx3210',
+  Am7: 'x02010', Em7: '022030', Dm7: 'xx0211',
+  Asus2: 'x02200', Dsus2: 'xx0230', Esus2: '024400',
+  Asus4: 'x02230', Dsus4: 'xx0233', Esus4: '022200',
+};
+
+// fret offsets from the root fret, low E to high e (null = muted)
+const E_SHAPE: Record<string, (number | null)[]> = {
+  '': [0, 2, 2, 1, 0, 0], m: [0, 2, 2, 0, 0, 0], '7': [0, 2, 0, 1, 0, 0], m7: [0, 2, 0, 0, 0, 0],
+  maj7: [0, null, 1, 1, 0, null], sus4: [0, 2, 2, 2, 0, 0],
+};
+const A_SHAPE: Record<string, (number | null)[]> = {
+  '': [null, 0, 2, 2, 2, 0], m: [null, 0, 2, 2, 1, 0], '7': [null, 0, 2, 0, 2, 0], m7: [null, 0, 2, 0, 1, 0],
+  maj7: [null, 0, 2, 1, 2, 0], sus2: [null, 0, 2, 2, 0, 0], sus4: [null, 0, 2, 2, 3, 0],
+};
+const PCS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+/** A usual guitar shape for a plain chord ("A", "F#m", "Bb7", "Dmaj7", "Asus4"); null for anything else. */
+export function standardShape(symbol: string): Frets | null {
+  const m = /^([A-G])([#b]?)(m(?!aj)|maj7|Maj7|M7|m7|7|sus2|sus4|sus)?$/.exec(symbol);
+  if (!m) return null;
+  const pc = (PCS[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+  const q = (m[3] ?? '').replace(/^(Maj7|M7)$/, 'maj7').replace(/^sus$/, 'sus4');
+  const open = OPEN[SHARP_NAMES[pc] + q] ?? OPEN[m[1] + m[2] + q];
+  if (open) return [...open].map((c) => (c === 'x' ? null : +c));
+  const barre = (shape: (number | null)[] | undefined, root: number) =>
+    shape && root > 0 ? shape.map((o) => (o === null ? null : root + o)) : null;
+  const e = barre(E_SHAPE[q], (pc - 4 + 12) % 12); // root fret on the low E string
+  const a = barre(A_SHAPE[q], (pc - 9 + 12) % 12); // root fret on the A string
+  const low = (f: Frets | null) => (f ? Math.min(...f.filter((x): x is number => x !== null)) : 99);
+  return low(a) < low(e) ? a : (e ?? a);
+}

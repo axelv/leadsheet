@@ -28,7 +28,9 @@ export function SongView(props: Props) {
 
   // headings of sections hidden by the view switches leave the contents list
   const visible = (h: Heading) =>
-    !(h.section === 'guitar' && !props.view.guitar) && !(h.section === 'tabs' && !props.view.tabs);
+    !(h.section === 'guitar' && !props.view.guitar) &&
+    !(h.section === 'piano' && !props.view.piano) &&
+    !(h.section === 'tabs' && !props.view.tabs);
 
   function measure() {
     if (!scroller || !content) return;
@@ -124,11 +126,14 @@ export function SongView(props: Props) {
             }
           }}
           onClick={(e) => {
-            // click a chord to hear it: as its guitar shape when guitar chords are shown, else on piano
-            const el = (e.target as Element).closest<HTMLElement>('.ch[data-chord]');
+            // click a chord to hear it: as its guitar shape when guitar chords are shown, else on piano;
+            // in a ```piano block (its name or its keyboard) always on piano
+            const fig = (e.target as Element).closest('.pchords figure');
+            const el = fig?.querySelector<HTMLElement>('.ch[data-chord]') ?? (e.target as Element).closest<HTMLElement>('.ch[data-chord]');
             if (!el || window.getSelection()?.toString()) return;
             const chord = el.dataset.chord!;
-            playChord(chord, props.song.capo, props.song.shapes.get(chordKey(chord)), props.view.guitar);
+            const key = chordKey(chord);
+            playChord(chord, props.song.capo, props.song.shapes.get(key), props.view.guitar && !fig, props.song.piano.get(key));
           }}
           onMouseOut={(e) => {
             if ((e.target as Element).closest('.ch[data-chord]')) props.onChordHover(null);
