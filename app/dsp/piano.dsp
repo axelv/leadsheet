@@ -18,8 +18,9 @@ import("stdfaust.lib");
 
 piano = soundfile("files[url:{'piano-C5.wav';'piano-G5.wav';'piano-C6.wav';'piano-G6.wav'}]", 1);
 
-// an octave up: the samples start at C5 and sound dull when slowed down further
-freq = hslider("freq", 440, 20, 4200, 0.01) * 2;
+// at true pitch: the samples start at C5, so chords (voiced from C3) are
+// played from them slowed down, which sounds a little darker
+freq = hslider("freq", 440, 20, 4200, 0.01);
 gain = hslider("gain", 0.5, 0, 1, 0.01);
 gate = button("gate");
 
