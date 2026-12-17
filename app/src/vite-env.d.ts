@@ -5,4 +5,6 @@ interface ImportMetaEnv {
   readonly VITE_GOOGLE_APP_ID?: string;
   /** Browser API key restricted to the Google Picker API (see .env.example). */
   readonly VITE_GOOGLE_API_KEY?: string;
+  /** Private Cloud Storage bucket with "my sounds" (see .env.example and mysounds.ts). */
+  readonly VITE_SAMPLES_BUCKET?: string;
 }

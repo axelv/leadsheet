@@ -1,8 +1,39 @@
-import { defineConfig } from 'vite';
+import { createReadStream, statSync } from 'node:fs';
+import { extname, join, resolve, sep } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
 import solid from '@solidjs/vite-plugin';
 
+/**
+ * Serve app/local/ at /local/ in the dev server only: instruments built from
+ * MainStage's samples by `pnpm import-mainstage`, which Apple's license lets
+ * you play but not redistribute. Outside public/, so no build ever contains them.
+ */
+function localInstruments(): Plugin {
+  const root = resolve(__dirname, 'local');
+  const types: Record<string, string> = { '.json': 'application/json', '.wasm': 'application/wasm', '.wav': 'audio/wav' };
+  return {
+    name: 'local-instruments',
+    apply: 'serve',
+    configureServer(server) {
+      server.middlewares.use('/local', (req, res, next) => {
+        const path = resolve(join(root, decodeURIComponent((req.url ?? '').split('?')[0])));
+        const type = types[extname(path)];
+        if (!path.startsWith(root + sep) || !type) return next();
+        try {
+          const { size } = statSync(path);
+          res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Cache-Control': 'no-cache' });
+          createReadStream(path).pipe(res);
+        } catch {
+          res.statusCode = 404;
+          res.end();
+        }
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [solid({ start: true, diagnostics: true })],
+  plugins: [localInstruments(), solid({ start: true, diagnostics: true })],
   optimizeDeps: {
     // share one copy of the ui-sdk core between the app and @ui-sdk/solid in dev
     exclude: ['@ui-sdk/core'],

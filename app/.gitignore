@@ -26,3 +26,10 @@ gitignore
 # System Files
 .DS_Store
 Thumbs.db
+
+# compiled from dsp/*.dsp by `pnpm dsp`
+public/faust/
+
+# MainStage samples for playing on this Mac only (`pnpm import-mainstage`):
+# Apple's license forbids redistributing them, so never commit or deploy
+local/

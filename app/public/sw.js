@@ -1,6 +1,8 @@
 // Offline support: the app shell is fetched from the network when online and
 // served from the cache when not. Bump CACHE to drop old entries.
 const CACHE = 'leadsheet-v1';
+// caches the page keeps itself (src/lib/mysounds.ts), left alone on activate
+const KEEP = ['leadsheet-mysounds-v1'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add('./')));
@@ -9,7 +11,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !KEEP.includes(k)).map((k) => caches.delete(k)))),
   );
   self.clients.claim();
 });

@@ -69,6 +69,9 @@ pre.tab { font-size: .85rem; }
 .ctl .row [data-slot="select-trigger"] { margin-left: auto; }
 .ctl .title { font-weight: 600; font-size: .9rem; }
 .ctl .hint { font-size: .72rem; color: #6b6b66; margin: .3rem 0 0; }
+.mysounds .row > :last-child { margin-left: auto; margin-top: 0; }
+.mysounds .link { font: inherit; font-size: .8rem; color: var(--accent); background: none; border: 0; padding: .2rem 0; cursor: pointer; }
+.mysounds .link:hover { text-decoration: underline; }
 .pc { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: .5rem .6rem .45rem; margin-bottom: .6rem; transition: box-shadow .15s, border-color .15s; }
 .pc.active { border-color: var(--accent); box-shadow: 0 0 0 2px #fbe3d6; }
 .pc .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: .3rem; }
@@ -85,6 +88,16 @@ pre.tab { font-size: .85rem; }
 .kbd .cl { font-size: 5px; fill: #999; text-anchor: middle; font-family: system-ui, sans-serif; }
 .pc .unknown, .panel .unknown { font-size: .8rem; color: #777; font-style: italic; }
 
+/* play buttons on the chord cards */
+.pc .instr { display: flex; align-items: center; gap: .45rem; }
+.pc .instr .kbdwrap { flex: 1; min-width: 0; }
+.pc .play { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--accent); cursor: pointer; transition: background-color .15s, border-color .15s; }
+.pc .play svg { margin-left: 2px; }
+.pc .play:hover { background: #fdf1ea; border-color: var(--accent); }
+.pc .play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pc .play:active { background: #fbe3d6; }
+.content .ch[data-chord] { cursor: pointer; }
+
 /* guitar chord boxes */
 .gchords { display: flex; flex-wrap: wrap; gap: .8rem 1.4rem; margin: .6rem 0 1rem; }
 .gchords figure { margin: 0; text-align: center; }
@@ -97,7 +110,7 @@ pre.tab { font-size: .85rem; }
 .gdia .mx { font: 10px system-ui, sans-serif; fill: #333; }
 .gdia .fn { font: 8px system-ui, sans-serif; fill: #666; }
 .gdia .dn { font: 6.5px system-ui, sans-serif; fill: #fff; font-weight: 600; }
-.pc .gwrap { display: flex; justify-content: center; margin-top: .4rem; padding-top: .35rem; border-top: 1px dashed var(--line); }
+.pc .gwrap { display: flex; justify-content: center; align-items: center; gap: .6rem; margin-top: .4rem; padding-top: .35rem; border-top: 1px dashed var(--line); }
 .pc .gdia { width: 105px; height: auto; }
 .pc .sounds { font-size: .75rem; color: #6b6b66; margin: -.15rem 0 .25rem; }
 .unplayable { font-size: .75rem; color: #777; font-style: italic; }
@@ -122,7 +135,7 @@ pre.tab { font-size: .85rem; }
 
 /* view switches hide parts of the song and panel */
 .hide-lyricchords .sheet .seg .c, .hide-lyricchords .sheet .chords-only { display: none; }
-.hide-piano .pc .kbdwrap, .hide-piano .pc .notes, .hide-piano .pc .unknown, .hide-piano .pc .sounds { display: none; }
+.hide-piano .pc .instr, .hide-piano .pc .notes, .hide-piano .pc .unknown, .hide-piano .pc .sounds { display: none; }
 .hide-piano .pc:not(.has-guitar) { display: none; }
 .hide-piano .pc .gwrap { border-top: none; margin-top: 0; }
 .hide-guitar .pc .gwrap, .hide-guitar .sec-guitar { display: none; }

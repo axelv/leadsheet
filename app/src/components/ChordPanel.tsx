@@ -1,7 +1,8 @@
-import { For, Show } from 'solid-js';
+import { For, onSettled, Show } from 'solid-js';
 import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectLabel, SelectTrigger, SelectValue } from '@ui-sdk/solid/select';
 import { Switch, SwitchThumb } from '@ui-sdk/solid/switch';
 import { chordKey } from '../lib/chords';
+import { loadMySounds, mySoundsError, mySoundsState, preload } from '../lib/sound';
 import type { Song } from '../lib/song';
 import type { View, ViewKey } from '../lib/view';
 import { ChordCard } from './ChordCard';
@@ -25,6 +26,12 @@ const TOGGLES: [ViewKey, string][] = [
 
 /** The side panel: capo, view switches, and a card per chord in the song. */
 export function ChordPanel(props: Props) {
+  // fetch the Faust instruments once the page has settled, so the first play is quick
+  onSettled(() => {
+    const id = setTimeout(preload, 1500);
+    return () => clearTimeout(id);
+  });
+
   const capoItems = () =>
     Array.from({ length: 10 }, (_, i) => ({
       value: String(i),
@@ -76,6 +83,22 @@ export function ChordPanel(props: Props) {
           </For>
         </div>
       </section>
+
+      <Show when={mySoundsState() !== 'off'}>
+        <section class="ctl mysounds">
+          <div class="row">
+            <span class="title">My sounds</span>
+            <Show when={mySoundsState() === 'signin' || mySoundsState() === 'error'} fallback={<span class="hint">{mySoundsState() === 'ready' ? 'On' : 'Loading…'}</span>}>
+              <button type="button" class="link" onClick={() => void loadMySounds()}>
+                {mySoundsState() === 'error' ? 'Try again' : 'Sign in to load'}
+              </button>
+            </Show>
+          </div>
+          <Show when={mySoundsError()}>
+            <p class="hint">{mySoundsError()}</p>
+          </Show>
+        </section>
+      </Show>
 
       <Show when={props.view.piano || props.view.guitar}>
         <div class="cards">

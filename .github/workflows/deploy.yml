@@ -43,6 +43,7 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_GOOGLE_APP_ID: ${{ vars.VITE_GOOGLE_APP_ID }}
           VITE_GOOGLE_API_KEY: ${{ vars.VITE_GOOGLE_API_KEY }}
+          VITE_SAMPLES_BUCKET: ${{ vars.VITE_SAMPLES_BUCKET }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: app/dist/client
