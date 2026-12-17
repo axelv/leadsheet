@@ -88,9 +88,9 @@ export function ChordPanel(props: Props) {
         <section class="ctl mysounds">
           <div class="row">
             <span class="title">My sounds</span>
-            <Show when={mySoundsState() === 'signin' || mySoundsState() === 'error'} fallback={<span class="hint">{mySoundsState() === 'ready' ? 'On' : 'Loading…'}</span>}>
+            <Show when={mySoundsState() === 'error'} fallback={<span class="hint">{mySoundsState() === 'ready' ? 'On' : 'Loading…'}</span>}>
               <button type="button" class="link" onClick={() => void loadMySounds()}>
-                {mySoundsState() === 'error' ? 'Try again' : 'Sign in to load'}
+                Try again
               </button>
             </Show>
           </div>
