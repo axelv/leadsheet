@@ -18,15 +18,17 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # a normal build takes about a minute; stop a stuck one early
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: app
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
           version: 12
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: pnpm
@@ -42,16 +44,21 @@ jobs:
           VITE_GOOGLE_APP_ID: ${{ vars.VITE_GOOGLE_APP_ID }}
           VITE_GOOGLE_API_KEY: ${{ vars.VITE_GOOGLE_API_KEY }}
           VITE_SAMPLES_BUCKET: ${{ vars.VITE_SAMPLES_BUCKET }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: app/dist/client
 
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    # Pages can sit in its queue for a few minutes; don't wait past 10
+    timeout-minutes: 10
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        with:
+          # give up (and report) before the job timeout cuts it off, in ms
+          timeout: 480000
