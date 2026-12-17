@@ -239,7 +239,8 @@ function focusChord(sym, scroll) {
   const card = [...aside.querySelectorAll('.pc')].find(e => e.dataset.chord === sym);
   if (card) {
     card.classList.add('active');
-    if (scroll) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    // only follow the chord when the panel sits beside the song, not stacked under it
+    if (scroll && !matchMedia('(max-width: 800px)').matches) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   content.querySelectorAll('.ch[data-chord]').forEach(e => { if (chordKey(e.dataset.chord) === sym) e.classList.add('hl'); });
 }

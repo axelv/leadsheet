@@ -18,6 +18,9 @@ type Props = {
  * section, the tinted bar is the visible part, and hovering the edge opens a
  * contents list to jump from.
  */
+/** Matches the viewer.css breakpoint where the chord panel stacks under the song. */
+const stacked = window.matchMedia('(max-width: 800px)');
+
 export function SongView(props: Props) {
   let scroller!: HTMLElement;
   let content!: HTMLDivElement;
@@ -115,7 +118,9 @@ export function SongView(props: Props) {
             if (el) {
               const key = chordKey(el.dataset.chord!);
               props.onChordHover(key);
-              document.querySelector(`.panel .pc[data-chord="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+              // follow the chord in the side panel only when it sits beside the song;
+              // stacked under it (narrow screens) this would yank the page away
+              if (!stacked.matches) document.querySelector(`.panel .pc[data-chord="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             }
           }}
           onClick={(e) => {
