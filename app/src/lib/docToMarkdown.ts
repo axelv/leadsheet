@@ -3,6 +3,7 @@
 //   consecutive monospace paragraphs → a ```text block, spaces kept, so
 //     chords stay over the syllables they are typed above
 //   a table with the header row "chord | E | A | D | G | B | e" → a ```guitar block
+//   a table with the header row "chord | piano" → a ```piano block ("top E5" or "E3 G3 B3 C4")
 //   bold → **…**
 // Only the parts of the API's JSON the converter reads are typed here.
 
@@ -197,6 +198,7 @@ function tableToMarkdown(table: Table): string {
   const rows = (table.tableRows ?? []).map((r) => (r.tableCells ?? []).map(cellText));
   if (!rows.length) return '';
   if (isGuitarHeader(rows[0])) return guitarBlock(rows.slice(1));
+  if (isPianoHeader(rows[0])) return pianoBlock(rows.slice(1));
   // any other table: a plain markdown table
   const width = Math.max(...rows.map((r) => r.length));
   const line = (r: string[]) => `| ${Array.from({ length: width }, (_, i) => escapeText(r[i] ?? '').replace(/\|/g, '\\|')).join(' | ')} |`;
@@ -221,4 +223,16 @@ function guitarBlock(rows: string[][]): string {
   const cols = (cells: string[]) => cells.map((c) => c.padEnd(2)).join(' ').trimEnd();
   const lines = [' '.repeat(nameWidth) + cols(STRINGS), ...shapes.map((s) => s.name.padEnd(nameWidth) + cols(s.frets))];
   return '```guitar\n' + lines.join('\n') + '\n```';
+}
+
+function isPianoHeader(row: string[]): boolean {
+  return row.length === 2 && /^(chord|chords)?$/i.test(row[0]) && /^piano$/i.test(row[1]);
+}
+
+/** The ```piano block: names in one column, then the top note or the notes. */
+function pianoBlock(rows: string[][]): string {
+  const voicings = rows.filter((r) => r[0] && r[1]).map((r) => ({ name: r[0].replace(/\s+/g, ''), notes: r[1] }));
+  if (!voicings.length) return '';
+  const nameWidth = Math.max(9, ...voicings.map((v) => v.name.length + 2));
+  return '```piano\n' + voicings.map((v) => v.name.padEnd(nameWidth) + v.notes).join('\n') + '\n```';
 }

@@ -25,7 +25,9 @@ export function SongView(props: Props) {
 
   // headings of sections hidden by the view switches leave the contents list
   const visible = (h: Heading) =>
-    !(h.section === 'guitar' && !props.view.guitar) && !(h.section === 'tabs' && !props.view.tabs);
+    !(h.section === 'guitar' && !props.view.guitar) &&
+    !(h.section === 'piano' && !props.view.piano) &&
+    !(h.section === 'tabs' && !props.view.tabs);
 
   function measure() {
     if (!scroller || !content) return;
@@ -123,7 +125,8 @@ export function SongView(props: Props) {
             const el = (e.target as Element).closest<HTMLElement>('.ch[data-chord]');
             if (!el || window.getSelection()?.toString()) return;
             const chord = el.dataset.chord!;
-            playChord(chord, props.song.capo, props.song.shapes.get(chordKey(chord)), props.view.guitar);
+            const key = chordKey(chord);
+            playChord(chord, props.song.capo, props.song.shapes.get(key), props.view.guitar, props.song.piano.get(key));
           }}
           onMouseOut={(e) => {
             if ((e.target as Element).closest('.ch[data-chord]')) props.onChordHover(null);

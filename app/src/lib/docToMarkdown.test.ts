@@ -66,6 +66,15 @@ test('chord blocks keep their spaces, including blank lines between monospace li
   assert.equal(md, '```text\nG    C\n\n  D\nline two\n```\n\n```text\nEm\n```\n');
 });
 
+test('a table headed chord | piano makes a piano block', () => {
+  const cell = (t: string) => ({ content: [p('NORMAL_TEXT', run(`${t}\n`))] });
+  const table = (rows: string[][]): StructuralElement => ({ table: { tableRows: rows.map((r) => ({ tableCells: r.map(cell) })) } });
+  const md = docToMarkdown({
+    content: [table([['Chord', 'Piano'], ['Am7', 'top E5'], ['', ''], ['Cmaj7', 'E3 G3 B3 C4']])],
+  });
+  assert.equal(md, ['```piano', 'Am7      top E5', 'Cmaj7    E3 G3 B3 C4', '```', ''].join('\n'));
+});
+
 test('only a header of chord | E A D G B e makes a guitar block; other tables stay tables', () => {
   const cell = (t: string) => ({ content: [p('NORMAL_TEXT', run(`${t}\n`))] });
   const table = (rows: string[][]): StructuralElement => ({ table: { tableRows: rows.map((r) => ({ tableCells: r.map(cell) })) } });

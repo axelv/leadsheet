@@ -13,8 +13,10 @@ export type PianoChord = { notes: number[]; bass: number | null; names: string[]
 
 const pitchClass = (letter: string, acc: string) => (PC[letter] + (acc === '#' ? 1 : acc === 'b' ? -1 : 0) + 12) % 12;
 
-/** MIDI notes (ascending), an optional bass note and note names; null when the symbol isn't understood. */
-export function chordNotes(symbol: string): PianoChord | null {
+/** A chord symbol read: its root, the intervals above it, an optional slash bass and how to spell notes. */
+type Parsed = { rootPc: number; intervals: number[]; bassPc: number | null; spelling: string[] };
+
+function parse(symbol: string): Parsed | null {
   const m = SYMBOL_RE.exec(symbol);
   if (!m) return null;
   const [, letter, acc, minor, extRaw, bassLetter, bassAcc] = m;
@@ -78,22 +80,143 @@ export function chordNotes(symbol: string): PianoChord | null {
   }
 
   const rootPc = pitchClass(letter, acc);
-  const rootMidi = 48 + rootPc; // root in the octave starting at C3
   const intervals = [0, third, fifth, seventh, ...adds].filter((v): v is number => v !== null && v !== undefined);
-  const notes = [...new Set(intervals)].sort((a, b) => a - b).map((i) => rootMidi + i);
-  let bass: number | null = null;
-  if (bassLetter) {
-    const bpc = pitchClass(bassLetter, bassAcc);
-    bass = rootMidi - ((rootPc - bpc + 12) % 12 || 12);
-  }
   // flat keys: F B♭ E♭ A♭ D♭ G♭ major, D G C F B♭ E♭ minor
   const flatKey = acc === 'b' || (acc !== '#' && (minor ? [2, 7, 0, 5] : [5]).includes(rootPc));
-  const names = flatKey ? FLAT : SHARP;
   return {
-    notes,
-    bass,
-    names: [...(bass !== null ? [bass] : []), ...notes].map((n) => names[n % 12]),
+    rootPc,
+    intervals: [...new Set(intervals)].sort((a, b) => a - b),
+    bassPc: bassLetter ? pitchClass(bassLetter, bassAcc) : null,
+    spelling: flatKey ? FLAT : SHARP,
   };
+}
+
+const named = (notes: number[], bass: number | null, spelling: string[]): PianoChord => ({
+  notes,
+  bass,
+  names: [...(bass !== null ? [bass] : []), ...notes].map((n) => spelling[n % 12]),
+});
+
+/** Root position from C3: MIDI notes (ascending), an optional bass note and note names; null when the symbol isn't understood. */
+export function chordNotes(symbol: string): PianoChord | null {
+  const p = parse(symbol);
+  if (!p) return null;
+  const rootMidi = 48 + p.rootPc; // root in the octave starting at C3
+  const bass = p.bassPc === null ? null : rootMidi - ((p.rootPc - p.bassPc + 12) % 12 || 12);
+  return named(
+    p.intervals.map((i) => rootMidi + i),
+    bass,
+    p.spelling,
+  );
+}
+
+// ------------------------------------------------------------------ voicing
+//
+// How a pianist plays a chord: the left hand plays the bass (the root, or the
+// note after the slash) low, the right hand plays the chord tones in close
+// position under a top note, the lead tone. The top note is written in a
+// ```piano block, or else chosen as close as it can be to the previous chord's.
+
+const BASS_LOW = 40; // E2: the left hand plays the bass in E2..D♯3
+const TOP_LOW = 62; // D4 .. D5: where a chosen top note may go
+const TOP_HIGH = 74;
+const TOP_FIRST = 67; // G4: the first chord's top note goes as near here as it can
+
+/** "C4" -> 60, "Bb3" -> 58, "F#5" -> 78; null when it isn't a note with an octave. */
+export function parseNote(s: string): number | null {
+  const m = /^([A-G])([#b♯♭]?)(-?\d)$/.exec(s);
+  if (!m) return null;
+  const off = m[2] === '#' || m[2] === '♯' ? 1 : m[2] === 'b' || m[2] === '♭' ? -1 : 0;
+  return (+m[3] + 1) * 12 + PC[m[1]] + off;
+}
+
+/** A ```piano line: the top note to voice the chord under, or every note to play. */
+export type PianoSpec = { name: string; top: number } | { name: string; notes: number[] };
+
+/**
+ * ```piano blocks, one chord a line:
+ *
+ *   Am7      top E5           the chord voiced under E5
+ *   Cmaj7    E3 G3 B3 C4      exactly these notes
+ *
+ * Lines that are neither (a comment, a header) are ignored.
+ */
+export function parsePianoBlock(text: string): PianoSpec[] {
+  const specs: PianoSpec[] = [];
+  for (const line of text.split('\n')) {
+    const toks = line.trim().split(/\s+/);
+    if (toks.length >= 3 && /^top:?$/i.test(toks[toks.length - 2])) {
+      const top = parseNote(toks[toks.length - 1]);
+      const name = toks.slice(0, -2).join(' ').replace(/:$/, '');
+      if (top !== null && name) specs.push({ name, top });
+      continue;
+    }
+    let i = toks.length;
+    while (i > 1 && parseNote(toks[i - 1]) !== null) i--;
+    if (toks.length - i >= 2) {
+      const notes = toks.slice(i).map((t) => parseNote(t)!).sort((a, b) => a - b);
+      specs.push({ name: toks.slice(0, i).join(' ').replace(/:$/, ''), notes });
+    }
+  }
+  return specs;
+}
+
+/** The right hand's pitch classes: every chord tone, without the fifth and then the root when there are more than four. */
+function rightHand(p: Parsed): number[] {
+  let iv = p.intervals;
+  if (iv.length > 4) iv = iv.filter((i) => i !== 7);
+  if (iv.length > 4) iv = iv.filter((i) => i !== 0);
+  return [...new Set(iv.map((i) => (p.rootPc + i) % 12))];
+}
+
+/**
+ * A chord voiced by hand: bass low, chord tones in close position under `top`.
+ * Without `top`, the top note is the chord tone in D4..D5 nearest `prevTop`
+ * (the previous chord's top note), so the lead line moves as little as it can.
+ */
+export function voiceChord(symbol: string, top: number | null, prevTop: number | null = null): PianoChord | null {
+  const p = parse(symbol);
+  if (!p) return null;
+  const bass = BASS_LOW + (((p.bassPc ?? p.rootPc) - BASS_LOW + 120) % 12);
+  const pcs = rightHand(p);
+  if (top === null) {
+    const aim = prevTop ?? TOP_FIRST;
+    let best: number | null = null;
+    for (let n = TOP_LOW; n <= TOP_HIGH; n++) {
+      if (!pcs.includes(n % 12)) continue;
+      // nearest the previous top; between two as near, the one nearer the middle of the range
+      if (best === null || Math.abs(n - aim) < Math.abs(best - aim) || (Math.abs(n - aim) === Math.abs(best - aim) && Math.abs(n - TOP_FIRST) < Math.abs(best - TOP_FIRST))) best = n;
+    }
+    if (best === null) return null;
+    top = best;
+  }
+  const t = top;
+  const under = pcs.filter((pc) => pc !== t % 12).map((pc) => t - ((t - pc + 120) % 12 || 12));
+  return named([...under.sort((a, b) => a - b), t], bass, p.spelling);
+}
+
+/** Exactly the notes given, spelled for the chord when it can be read. */
+export function fixedVoicing(symbol: string, notes: number[]): PianoChord {
+  return named([...notes].sort((a, b) => a - b), null, parse(symbol)?.spelling ?? SHARP);
+}
+
+/**
+ * Voicings for a song's chords, in the order they first appear, by key.
+ * `concert` is the chord as it sounds; a spec is written for the chord as
+ * written, so its notes move up `capo` semitones with it.
+ */
+export function voiceSong(chords: { key: string; concert: string; spec?: PianoSpec }[], capo = 0): Map<string, PianoChord | null> {
+  const out = new Map<string, PianoChord | null>();
+  let prevTop: number | null = null;
+  for (const c of chords) {
+    const v: PianoChord | null =
+      c.spec && 'notes' in c.spec
+        ? fixedVoicing(c.concert, c.spec.notes.map((n) => n + capo))
+        : voiceChord(c.concert, c.spec ? c.spec.top + capo : null, prevTop);
+    if (v) prevTop = v.notes[v.notes.length - 1];
+    out.set(c.key, v);
+  }
+  return out;
 }
 
 const isBlack = (n: number) => [1, 3, 6, 8, 10].includes(n % 12);
@@ -114,16 +237,18 @@ export function keyboardSVG(chord: PianoChord, opts: { whiteWidth?: number } = {
   });
   for (let n = lo; n <= hi; n++) if (isBlack(n)) x[n] = x[n - 1] + ww - bw / 2;
   const on = new Set(chord.notes);
+  const top = chord.notes[chord.notes.length - 1];
   const isBass = (n: number) => n === chord.bass;
+  const onCls = (n: number) => (n === top ? 'on top' : 'on');
   let s = `<svg class="kbd" viewBox="0 0 ${whites.length * ww + 1} ${wh + 1}" width="100%" role="img" aria-label="Piano keys: ${chord.names.join(' ')}">`;
   for (const n of whites) {
-    const cls = isBass(n) ? 'k w bass' : on.has(n) ? 'k w on' : 'k w';
+    const cls = isBass(n) ? 'k w bass' : on.has(n) ? `k w ${onCls(n)}` : 'k w';
     s += `<rect class="${cls}" x="${x[n] + 0.5}" y=".5" width="${ww}" height="${wh}" rx="1.5"/>`;
     if (n % 12 === 0) s += `<text class="cl" x="${x[n] + ww / 2 + 0.5}" y="${wh - 4}">C${n / 12 - 1}</text>`;
   }
   for (let n = lo; n <= hi; n++) {
     if (!isBlack(n)) continue;
-    const cls = isBass(n) ? 'k b bass' : on.has(n) ? 'k b on' : 'k b';
+    const cls = isBass(n) ? 'k b bass' : on.has(n) ? `k b ${onCls(n)}` : 'k b';
     s += `<rect class="${cls}" x="${x[n] + 0.5}" y=".5" width="${bw}" height="${bh}" rx="1"/>`;
   }
   return s + '</svg>';
