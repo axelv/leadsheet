@@ -41,6 +41,27 @@ Enable the Google Picker API in the project. Without both vars, the Picker butto
 
 `pnpm test` runs Node's test runner on `src/**/*.test.ts`. One test converts `src/lib/__fixtures__/demo-doc.json`, a `documents.get` response for the demo song as a Doc, and compares the result with `src/songs/demo.md`.
 
+## My sounds (your own MainStage samples, private)
+
+Chord playback uses the Faust instruments in `dsp/`. On your own Mac you can
+swap in MainStage's Steinway Piano and Acoustic Guitar. Apple's license allows
+playing those samples but not redistributing them, so they are never
+committed, built or deployed:
+
+- `pnpm import-mainstage` builds them into `local/` (git-ignored). The dev
+  server plays them from there.
+- To use them on the deployed site too, keep them in a **private** Cloud
+  Storage bucket, defined with Terraform in `infra/` (`cp
+  terraform.tfvars.example terraform.tfvars`, fill it in, `terraform apply`).
+  Then add the scope `https://www.googleapis.com/auth/devstorage.read_only` to the OAuth
+  consent screen, set `VITE_SAMPLES_BUCKET` (`.env.local` and the repository
+  variable), then `pnpm upload-mainstage`. The upload refuses a bucket that
+  isn't locked against public access.
+- Open Leadsheet with `?mysounds=on` and click "Sign in to load" under My
+  sounds. The files are cached in that browser, so later visits need no
+  sign-in. `?mysounds=off` switches it off and drops the cache. Everyone else
+  hears the built-in sounds.
+
 ## Solid `bare` template
 
 The smallest useful Solid 2.0 app: `solid-js` + `@solidjs/web`, no router, no server dependencies.

@@ -1,0 +1,3 @@
+# Copy to terraform.tfvars (git-ignored) and fill in.
+sounds_bucket = "leadsheet-my-sounds-CHANGE-ME"
+sound_readers = ["you@example.com"]

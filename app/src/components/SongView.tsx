@@ -1,6 +1,7 @@
 import { createEffect, createStore, For, onSettled } from 'solid-js';
 import { chordKey } from '../lib/chords';
 import type { Heading, Song } from '../lib/song';
+import { playChord } from '../lib/sound';
 import type { View } from '../lib/view';
 
 type Props = {
@@ -116,6 +117,13 @@ export function SongView(props: Props) {
               props.onChordHover(key);
               document.querySelector(`.panel .pc[data-chord="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             }
+          }}
+          onClick={(e) => {
+            // click a chord to hear it: as its guitar shape when guitar chords are shown, else on piano
+            const el = (e.target as Element).closest<HTMLElement>('.ch[data-chord]');
+            if (!el || window.getSelection()?.toString()) return;
+            const chord = el.dataset.chord!;
+            playChord(chord, props.song.capo, props.song.shapes.get(chordKey(chord)), props.view.guitar);
           }}
           onMouseOut={(e) => {
             if ((e.target as Element).closest('.ch[data-chord]')) props.onChordHover(null);

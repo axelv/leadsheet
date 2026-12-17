@@ -2,6 +2,7 @@ import { Show } from 'solid-js';
 import { chordKey, transpose } from '../lib/chords';
 import { diagramSVG, shiftFrets, type Frets } from '../lib/guitar';
 import { chordNotes, keyboardSVG } from '../lib/piano';
+import { playGuitar, playPiano } from '../lib/sound';
 import { ChordName } from './ChordName';
 import { Markup } from './Markup';
 
@@ -57,13 +58,33 @@ export function ChordCard(props: Props) {
         </div>
       </Show>
       <Show when={piano()} fallback={<div class="unknown">Can’t work out this chord.</div>}>
-        {(c) => <Markup class="kbdwrap" html={keyboardSVG(c())} />}
+        {(c) => (
+          <div class="instr">
+            <Markup class="kbdwrap" html={keyboardSVG(c())} />
+            <PlayButton label="Play on piano" onPlay={() => playPiano(c().notes, c().bass)} />
+          </div>
+        )}
       </Show>
       <Show when={frets() !== undefined}>
         <Show when={frets()} fallback={<div class="gwrap unplayable">This shape doesn’t fit below the capo.</div>}>
-          {(f) => <Markup class="gwrap" html={diagramSVG(f())} />}
+          {(f) => (
+            <div class="gwrap">
+              <Markup html={diagramSVG(f())} />
+              <PlayButton label="Play on guitar" onPlay={() => playGuitar(props.shape!, props.songCapo)} />
+            </div>
+          )}
         </Show>
       </Show>
     </div>
+  );
+}
+
+function PlayButton(props: { label: string; onPlay: () => void }) {
+  return (
+    <button type="button" class="play" aria-label={props.label} title={props.label} onClick={() => props.onPlay()}>
+      <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+        <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
+      </svg>
+    </button>
   );
 }
