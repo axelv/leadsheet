@@ -110,6 +110,7 @@ pre.tab { font-size: .85rem; }
 .pchords figure { margin: 0; text-align: center; }
 .pchords .kbd { width: auto; height: 3rem; margin: 0 auto; }
 .pchords figcaption { margin-bottom: .2rem; }
+.pchords figure { cursor: pointer; }
 .pchords .pnotes { font-size: .75rem; color: #555; margin-top: .15rem; }
 .gdia .fr { stroke: #999; stroke-width: .8; }
 .gdia .st { stroke: #555; stroke-width: .8; }
