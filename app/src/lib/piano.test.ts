@@ -24,20 +24,27 @@ test('a piano block gives top notes or whole voicings; other lines are ignored',
 test('a chord with a top note: bass low, the other chord tones close under it', () => {
   const am7 = voiceChord('Am7', 76)!;
   assert.equal(am7.bass, 45); // A2
-  assert.deepEqual(am7.notes, [67, 69, 72, 76]); // G4 A4 C5 E5
-  assert.deepEqual(am7.names, ['A', 'G', 'A', 'C', 'E']);
-  // the slash note is the bass, the top note stays on top
+  assert.deepEqual(am7.notes, [67, 72, 76]); // G4 C5 E5: the root stays in the bass
+  assert.deepEqual(am7.names, ['A', 'G', 'C', 'E']);
+  // the slash note is the bass, and the right hand leaves it out
   const c = voiceChord('C/E', 72)!;
   assert.equal(c.bass, 40); // E2
-  assert.deepEqual(c.notes, [64, 67, 72]);
+  assert.deepEqual(c.notes, [67, 72]);
 });
 
-test('big chords leave the fifth, then the root, to the bass', () => {
-  // C13: C E G B♭ D F A, seven tones; the right hand keeps four of them
-  const c13 = voiceChord('C13', 81)!;
-  assert.equal(c13.notes.length, 4);
-  assert.equal(c13.notes.at(-1), 81);
-  assert.ok(!c13.notes.some((n) => n % 12 === 7), 'no fifth');
+test('the right hand plays four notes at most, top included: the fifth, the 11 and the 9 go first', () => {
+  // C13: C E G B♭ D F A; C in the bass, the fifth and the 11 left out
+  assert.deepEqual(voiceChord('C13', null)!.names, ['C', 'A♯', 'D', 'E', 'A']);
+  // Am9 under E (its fifth): no A in the right hand, four notes
+  assert.deepEqual(voiceChord('Am9', 64)!.notes, [55, 59, 60, 64]); // G3 B3 C4 E4
+  // Cmaj13(#11) under E: F♯ A B E, the 9 and the fifth left out
+  assert.deepEqual(voiceChord('Cmaj13(#11)', 64)!.names, ['C', 'F♯', 'A', 'B', 'E']);
+  for (const s of ['C13', 'Cmaj13(#11)', 'Asus13', 'G6/11', 'Am11'])
+    assert.ok(voiceChord(s, 64)!.notes.length <= 4, s);
+});
+
+test('a top note written in the block stays, even when it is the bass note', () => {
+  assert.deepEqual(voiceChord('E7', 64)!.names, ['E', 'G♯', 'B', 'D', 'E']);
 });
 
 test('without top notes, each top note stays as near the last one as it can', () => {
@@ -46,7 +53,7 @@ test('without top notes, each top note stays as near the last one as it can', ()
     0,
   );
   const tops = [...v.values()].map((c) => c!.notes.at(-1));
-  assert.deepEqual(tops, [67, 66, 67, 67]); // G4, F♯4, G4, G4: the lead barely moves
+  assert.deepEqual(tops, [71, 69, 67, 67]); // B4, A4, G4, G4: the lead moves by steps
   for (const t of tops) assert.ok(t! >= 62 && t! <= 74);
 });
 
@@ -60,7 +67,7 @@ test('a top note from the block moves with the capo, and the next chord follows 
     2,
   );
   assert.equal(v.get('G')!.notes.at(-1), 76);
-  assert.equal(v.get('C')!.notes.at(-1), 74); // D chord: D5, a step under E5 (F♯5 is out of range)
+  assert.equal(v.get('C')!.notes.at(-1), 69); // D chord: A4 (D is in the bass, F♯5 is out of range)
 });
 
 test('unknown chords give null, unless the block spells out their notes', () => {

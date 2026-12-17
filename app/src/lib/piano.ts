@@ -161,16 +161,29 @@ export function parsePianoBlock(text: string): PianoSpec[] {
   return specs;
 }
 
-/** The right hand's pitch classes: every chord tone, without the fifth and then the root when there are more than four. */
-function rightHand(p: Parsed): number[] {
-  let iv = p.intervals;
-  if (iv.length > 4) iv = iv.filter((i) => i !== 7);
-  if (iv.length > 4) iv = iv.filter((i) => i !== 0);
-  return [...new Set(iv.map((i) => (p.rootPc + i) % 12))];
+const RIGHT_HAND = 4; // notes at most, the top note included
+// chord tones the right hand leaves out first when it has too many: fifth, root, 11, 9
+const DROP = [7, 0, 17, 14];
+
+/**
+ * The right hand's pitch classes: the chord tones without the bass note, at
+ * most four with the top note (`topPc`, kept even when it isn't a chord tone).
+ */
+function rightHand(p: Parsed, topPc: number | null = null): number[] {
+  const bassPc = p.bassPc ?? p.rootPc;
+  const pc = (i: number) => (p.rootPc + i) % 12;
+  let iv = p.intervals.filter((i) => pc(i) !== bassPc && pc(i) !== topPc);
+  const room = topPc === null ? RIGHT_HAND : RIGHT_HAND - 1;
+  for (const d of DROP) if (iv.length > room) iv = iv.filter((i) => i !== d);
+  iv = iv.slice(0, room); // still too many: keep the 3rd and 7th, which sort first, over the extensions
+  const pcs = [...new Set(iv.map(pc))];
+  if (topPc !== null) pcs.push(topPc);
+  // a chord that is only its bass note (or root and fifth) keeps something for the right hand
+  return pcs.length ? pcs : [...new Set(p.intervals.map(pc))];
 }
 
 /**
- * A chord voiced by hand: bass low, chord tones in close position under `top`.
+ * A chord voiced by hand: bass low, the other chord tones in close position under `top`.
  * Without `top`, the top note is the chord tone in D4..D5 nearest `prevTop`
  * (the previous chord's top note), so the lead line moves as little as it can.
  */
@@ -178,7 +191,7 @@ export function voiceChord(symbol: string, top: number | null, prevTop: number |
   const p = parse(symbol);
   if (!p) return null;
   const bass = BASS_LOW + (((p.bassPc ?? p.rootPc) - BASS_LOW + 120) % 12);
-  const pcs = rightHand(p);
+  const pcs = rightHand(p, top === null ? null : top % 12);
   if (top === null) {
     const aim = prevTop ?? TOP_FIRST;
     let best: number | null = null;
