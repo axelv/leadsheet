@@ -16,6 +16,8 @@ type Props = {
   /** Whether a capo other than "none" is chosen. */
   capoOn: boolean;
   shape: Frets | undefined;
+  /** The shape is the usual one for the chord, not one from the song. */
+  standardShape?: boolean;
   /** How the piano plays it, at sounding pitch; null when it can't be worked out. */
   piano: PianoChord | null;
   active: boolean;
@@ -76,6 +78,9 @@ export function ChordCard(props: Props) {
           {(f) => (
             <div class="gwrap">
               <Markup html={diagramSVG(f())} />
+              <Show when={props.standardShape}>
+                <span class="std" title="The song gives no shape for this chord">usual shape</span>
+              </Show>
               <PlayButton label="Play on guitar" onPlay={() => playGuitar(props.shape!, props.songCapo)} />
             </div>
           )}

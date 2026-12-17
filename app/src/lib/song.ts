@@ -3,7 +3,7 @@
 
 import { Marked, type Tokens } from 'marked';
 import { chordHTML, chordKey, esc, renderSheet, transpose, typesetInlineChords } from './chords';
-import { diagramSVG, parseBlock, shiftFrets, type Frets } from './guitar';
+import { diagramSVG, parseBlock, shiftFrets, standardShape, type Frets } from './guitar';
 import { keyboardSVG, parsePianoBlock, voiceSong, type PianoChord, type PianoSpec } from './piano';
 
 export type Heading = { id: string; text: string; level: 1 | 2; section: 'guitar' | 'piano' | 'tabs' | null };
@@ -15,8 +15,12 @@ export type Song = {
   capo: number;
   /** Distinct chords (by chordKey) in order of first appearance, as written. */
   chords: string[];
-  /** Guitar shapes from ```guitar blocks, by chordKey, as written. */
+  /**
+   * Guitar shapes by chordKey, as written: from ```guitar blocks, else the
+   * usual shape for plain chords (those keys are in `standardShapes`).
+   */
   shapes: Map<string, Frets>;
+  standardShapes: Set<string>;
   /**
    * How the piano plays each chord, by chordKey, at sounding pitch: under the
    * top note a ```piano block gives, else with the lead line kept smooth.
@@ -75,6 +79,16 @@ export function parseSong(markdown: string, shift = 0): Song {
   root.querySelectorAll<HTMLElement>('.ch[data-chord]').forEach((el) => addChord(el.dataset.chord!));
   for (const block of pianoBlocks) for (const v of block) addChord(v.name);
 
+  // chords the song gives no shape for get the usual one, when it's a plain chord
+  const standardShapes = new Set<string>();
+  for (const c of chords) {
+    const s = shapes.has(chordKey(c)) ? null : standardShape(c);
+    if (s) {
+      shapes.set(chordKey(c), s);
+      standardShapes.add(chordKey(c));
+    }
+  }
+
   // voiced in the order the chords first appear, so each top note follows the one before
   const capo = detectCapo(root);
   const piano = voiceSong(
@@ -107,6 +121,7 @@ export function parseSong(markdown: string, shift = 0): Song {
     capo,
     chords,
     shapes,
+    standardShapes,
     piano,
     headings,
   };

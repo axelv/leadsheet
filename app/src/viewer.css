@@ -147,6 +147,7 @@ pre.tab { font-size: .85rem; }
 .hide-piano .pc .instr, .hide-piano .pc .notes, .hide-piano .pc .unknown, .hide-piano .pc .sounds { display: none; }
 .hide-piano .pc:not(.has-guitar) { display: none; }
 .hide-piano .pc .gwrap { border-top: none; margin-top: 0; }
+.pc .gwrap .std { font-size: .7rem; color: #777; font-style: italic; }
 .hide-guitar .pc .gwrap, .hide-guitar .sec-guitar { display: none; }
 .hide-piano .sec-piano, .hide-piano .pchords { display: none; }
 .hide-tabs .sec-tabs, .hide-tabs pre.tab { display: none; }

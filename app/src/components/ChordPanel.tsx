@@ -112,6 +112,7 @@ export function ChordPanel(props: Props) {
                   songCapo={props.song.capo}
                   capoOn={props.capo !== 0}
                   shape={props.song.shapes.get(chordKey(chord))}
+                  standardShape={props.song.standardShapes.has(chordKey(chord))}
                   piano={props.song.piano.get(chordKey(chord)) ?? null}
                   active={props.activeChord === chordKey(chord)}
                   onHover={props.onChordHover}
