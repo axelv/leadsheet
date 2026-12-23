@@ -1,7 +1,7 @@
 // Open local markdown files: from the OS ("Open with" on an installed PWA,
 // via the File Handling API), from a file picker, or by drag and drop.
 // Where the browser offers one (Chrome, Edge), each file comes with a handle,
-// so the app can remember the file and read it again later.
+// so the app can remember the file, read it again later and save edits to it.
 
 export type LocalFile = { name: string; text: string; handle?: FileSystemFileHandle };
 
@@ -20,6 +20,7 @@ declare global {
   interface Window {
     launchQueue?: { setConsumer(consumer: (params: { files: readonly FileSystemFileHandle[] }) => void): void };
     showOpenFilePicker?: (options?: unknown) => Promise<FileSystemFileHandle[]>;
+    showSaveFilePicker?: (options?: unknown) => Promise<FileSystemFileHandle>;
   }
 }
 
@@ -79,6 +80,52 @@ export async function droppedFiles(e: DragEvent): Promise<LocalFile[]> {
     else if (files[i] && IS_SONG.test(files[i]!.name)) out.push(await readFile(files[i]!));
   }
   return out;
+}
+
+/** Ask to change the file; only works from a click or key press. */
+export async function requestWrite(handle: FileSystemFileHandle): Promise<boolean> {
+  return ((await handle.requestPermission?.({ mode: 'readwrite' })) ?? 'granted') === 'granted';
+}
+
+export async function writeHandle(handle: FileSystemFileHandle, text: string) {
+  // the file is only replaced on close, so a failed write leaves it as it was
+  const out = await handle.createWritable();
+  try {
+    await out.write(text);
+  } catch (e) {
+    await out.abort().catch(() => {});
+    throw e;
+  }
+  await out.close();
+}
+
+export const canSaveAs = () => !!window.showSaveFilePicker;
+
+/**
+ * Save a song that has no file to write to: in a new file the user picks, or as
+ * a download where the browser can't do that. null when the user cancels.
+ */
+export async function saveAs(name: string, text: string): Promise<LocalFile | null> {
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: name,
+        types: [{ description: 'Markdown songs', accept: ACCEPT }],
+      });
+      await writeHandle(handle, text);
+      return { name: handle.name, text, handle };
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return null;
+      throw e;
+    }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return { name, text };
 }
 
 export function registerServiceWorker() {
