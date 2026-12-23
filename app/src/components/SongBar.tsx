@@ -14,6 +14,8 @@ type Props = {
   onOpenDrive?: () => Promise<void>;
   /** Forget the current song; absent for the built-in demo. */
   onRemove?: () => void;
+  /** Edit the current song in the app; absent when it can't be, or is being edited. */
+  onEdit?: () => void;
   /** Where to edit the current song (a Google Doc or Drive file), opened in a new tab. */
   edit?: { url: string; label: string };
 };
@@ -67,6 +69,8 @@ export function SongBar(props: Props) {
           </Button>
         )}
       </Show>
+      <span class="gap" />
+      <Show when={props.onEdit}>{(onEdit) => <Button onClick={() => onEdit()()}>Edit</Button>}</Show>
       <Show when={props.edit}>
         {(edit) => (
           <Button class="edit" render={(p) => <a {...p} href={edit().url} target="_blank" rel="noopener noreferrer" />}>

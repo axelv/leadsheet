@@ -47,7 +47,7 @@ Everything in Leadsheet serves one of two moments. When they conflict, recall wi
 5. **Hearing beats reading.** Anything with pitches in it can be played back. A voicing you can't hear is one you'll misread.
 6. **Small notation, not engraving.** This is not a score editor. If an idea needs more than a line of text, it belongs in a recording, not in new syntax.
 7. **Works where the band already is.** Google Drive, a shared link, a phone at rehearsal, an iPad on the piano. Offline once opened.
-8. **Read-only.** Leadsheet reads songs; it never writes them. You edit in your own editor (Google Docs, a text editor), and Leadsheet shows the result. A write mode would bring conflicts, permissions and an editor to maintain, for little gain.
+8. **Your editor first.** Songs are written wherever the band already writes them, and Leadsheet shows the result. For `.md` files there is also a small built-in editor: plain markdown next to a live preview, written back only when you save, never over someone else's change without asking. Google Docs are never written to.
 9. **Composable notation.** Each piece of notation (a chord, a voicing, a lick, a link) works on its own and combines with the others, and can be anchored at whatever level fits: a word, a chord, a line, a section or the whole song.
 
 ## What exists today
@@ -91,7 +91,7 @@ So the **songwriter's layer** and **the capo problem** are largely solved. The v
 - **Not a notation/engraving tool** (MuseScore, Sibelius). No staves to edit, no bar-perfect rhythm.
 - **Not a DAW or recorder.** Leadsheet doesn't record. It can link to supporting files (a MIDI file, an audio clip) from inside a song, and play them, but capturing them happens elsewhere.
 - **Not a song library or chord-search site.** It's for your band's own songs.
-- **Not an editor.** Google Docs already does real-time editing and comments; Leadsheet reads them.
+- **Not a collaborative editor.** Google Docs already does real-time editing and comments; Leadsheet reads them. The built-in editor is for quick changes to `.md` songs.
 
 ## How we'll know it works
 
@@ -104,9 +104,9 @@ So the **songwriter's layer** and **the capo problem** are largely solved. The v
 - **Annotations live inline**, in the same text as the songwriter's chords and lyrics, tagged by instrument and filtered in the view. Supporting material (MIDI, audio) lives in separate files, linked from the spot in the song where it belongs.
 - **Ideas can be anchored at any level**: a word, a chord, a line, a section or the whole song. The notation is composable, not tied to one anchor type.
 - **No voice-memo capture.** Leadsheet doesn't record. Linking to an existing audio file is fine; recording one isn't Leadsheet's job.
-- **No write mode.** Leadsheet stays read-only. Capture happens in the editor the band already uses.
+- **Writing is limited to `.md` files**, local or in Drive, on an explicit save. Google Docs stay read-only in Leadsheet. (This replaces the earlier decision to have no write mode.)
 
 ## Open questions
 
 - **How much rhythm in lick notation?** Note names alone are fast but ambiguous; any rhythm syntax slows capture. A starting point: tempo from the song, even notes by default, a hold mark (`-`) as the only extra, and a link to a MIDI file when the rhythm really matters. Worth testing on real licks before deciding.
-- **Capture on a phone in Google Docs** is clumsy for monospace chord lines, and with no write mode Leadsheet can't help there directly. The notation has to be easy to type on a phone keyboard, and to read outside a monospace block.
+- **Capture on a phone in Google Docs** is clumsy for monospace chord lines, and Leadsheet doesn't write to Docs, so it can't help there directly. The notation has to be easy to type on a phone keyboard, and to read outside a monospace block.

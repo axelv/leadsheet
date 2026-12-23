@@ -42,6 +42,17 @@ Enable the Google Picker API in the project. Without both vars, the Picker butto
 
 `pnpm test` runs Node's test runner on `src/**/*.test.ts`. One test converts `src/lib/__fixtures__/demo-doc.json`, a `documents.get` response for the demo song as a Doc, and compares the result with `src/songs/demo.md`.
 
+## Editing songs
+
+"Edit" in the top bar opens the song's markdown next to a live preview (below 800px, above it). The preview shows chords as typed, whatever capo was chosen. Nothing is written until you save (the button, or Cmd/Ctrl+S).
+
+- **Local `.md` files** are written in place through their file handle; the browser asks for permission once. Files without a handle (Safari, Firefox, phones) and the demo song are saved as a new file or a download.
+- **`.md` files in Google Drive** are written with Drive `files.update`, which keeps the old version in the file's version history. Files the account can only view have no "Edit" button. `drive.file` already covers writing, so no extra scope is needed.
+- **Google Docs** are never written: "Edit in Docs" opens the Doc.
+- **Changes made elsewhere.** A save first reads the file again. If it no longer matches what the draft started from, nothing is written and you choose which version to keep.
+
+Drafts live in memory only; leaving a song or the page with unsaved changes asks first.
+
 ## Piano voicings
 
 The piano plays a chord the way a pianist would: the bass (the root, or the note

@@ -212,9 +212,13 @@ export class DriveError extends Error {
   }
 }
 
-async function api(url: string): Promise<Response> {
-  if (!hasToken()) throw new DriveError('Sign in to Google to open this song.', 401);
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${token!.value}` } });
+async function api(url: string, init: { method?: string; body?: string; type?: string } = {}): Promise<Response> {
+  if (!hasToken()) throw new DriveError('Sign in to Google to use this song.', 401);
+  const res = await fetch(url, {
+    method: init.method,
+    body: init.body,
+    headers: { Authorization: `Bearer ${token!.value}`, ...(init.type ? { 'Content-Type': init.type } : {}) },
+  });
   if (res.ok) return res;
   if (res.status === 401) dropToken();
   let reason = '';
@@ -237,6 +241,8 @@ export type DriveSong = {
   /** Where to edit it: the Doc (at the tab) or the file in Drive. */
   editUrl: string;
   isDoc: boolean;
+  /** Set for a .md file this account may change: its type in Drive, to save it back under. */
+  writeAs?: string;
   /** Set when the Doc was read through Drive's export instead of the Docs API. */
   note?: string;
 };
@@ -244,21 +250,42 @@ export type DriveSong = {
 const drive = (id: string, query = '') =>
   `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?supportsAllDrives=true${query}`;
 
+/** The text of a .md file in Drive. */
+export const readDriveText = async (fileId: string) => (await api(drive(fileId, '&alt=media'))).text();
+
+/** Replace the text of a .md file in Drive (never a Doc: that would flatten it). Drive keeps the old version. */
+export async function writeDriveText(fileId: string, text: string, type: string) {
+  await api(`https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=media&supportsAllDrives=true`, {
+    method: 'PATCH',
+    body: text,
+    type,
+  });
+}
+
 /** Read one Drive file as songs: a Doc gives one song per tab, a .md file one song. */
 export async function fetchDriveSongs(fileId: string): Promise<{ file: DriveFile; songs: DriveSong[] }> {
-  let file: DriveFile;
+  let file: DriveFile & { capabilities?: { canEdit?: boolean } };
   try {
-    file = (await (await api(drive(fileId, '&fields=id,name,mimeType'))).json()) as DriveFile;
+    file = (await (await api(drive(fileId, '&fields=id,name,mimeType,capabilities/canEdit'))).json()) as typeof file;
   } catch (e) {
     throw explain(e);
   }
 
   if (file.mimeType !== DOC_MIME) {
-    const text = await (await api(drive(fileId, '&alt=media'))).text();
+    const text = await readDriveText(fileId);
     const title = file.name.replace(/\.(md|markdown)$/i, '');
     return {
       file,
-      songs: [{ fileId, title, markdown: text, editUrl: `https://drive.google.com/file/d/${fileId}/view`, isDoc: false }],
+      songs: [
+        {
+          fileId,
+          title,
+          markdown: text,
+          editUrl: `https://drive.google.com/file/d/${fileId}/view`,
+          isDoc: false,
+          writeAs: file.capabilities?.canEdit ? file.mimeType || MD_MIMES[0] : undefined,
+        },
+      ],
     };
   }
 

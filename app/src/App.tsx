@@ -4,9 +4,11 @@ import { createResizableController, Resizable, ResizableHandle, ResizablePanel }
 import { ChordPanel } from './components/ChordPanel';
 import { DriveNotice } from './components/DriveNotice';
 import { FileNotice } from './components/FileNotice';
+import { SongEditor } from './components/SongEditor';
 import { SongBar } from './components/SongBar';
 import { SongView } from './components/SongView';
-import { canPick, DriveError, fetchDriveSongs, hasToken, loadGis, pickDriveFiles, signIn } from './lib/drive';
+import { canPick, DriveError, fetchDriveSongs, hasToken, loadGis, pickDriveFiles, readDriveText, signIn, writeDriveText } from './lib/drive';
+import { isDirty, suggestName, toEditor, toFile, type Draft } from './lib/draft';
 import {
   forget,
   forgetDrive,
@@ -19,7 +21,18 @@ import {
   requestRead,
   setLastSong,
 } from './lib/library';
-import { droppedFiles, onLaunchFiles, pickFiles, readHandle, registerServiceWorker, type LocalFile } from './lib/localFiles';
+import {
+  canSaveAs,
+  droppedFiles,
+  onLaunchFiles,
+  pickFiles,
+  readHandle,
+  registerServiceWorker,
+  requestWrite,
+  saveAs,
+  writeHandle,
+  type LocalFile,
+} from './lib/localFiles';
 import { directLink, parseOpenRequest } from './lib/openRequest';
 import { parseSong } from './lib/song';
 import { DEFAULT_PANEL_WIDTH, forgetPanelWidth, loadPanelWidth, MAX_PANEL_WIDTH, MIN_PANEL_WIDTH, savePanelWidth } from './lib/panelWidth';
@@ -38,7 +51,7 @@ type SongFile = {
   status: 'ok' | 'locked' | 'missing' | 'signin' | 'loading' | 'error';
   handle?: FileSystemFileHandle;
   /** Set for songs from Google Drive. */
-  drive?: { fileId: string; editUrl?: string; isDoc?: boolean; note?: string; error?: string; needsAccess?: boolean };
+  drive?: { fileId: string; editUrl?: string; isDoc?: boolean; writeAs?: string; note?: string; error?: string; needsAccess?: boolean };
 };
 
 // a Drive file is one song, or one song per tab of a Doc
@@ -58,6 +71,8 @@ export default function App() {
   const [view, setView] = createStore(loadView());
   const [activeChord, setActiveChord] = createSignal<string | null>(null);
   const [dragging, setDragging] = createSignal(false);
+  // the song being edited, if any; the song view previews it
+  const [draft, setDraft] = createSignal<Draft | null>(null);
   // the chord panel's width: dragged or stepped with the keys, saved in pixels
   const panes = createResizableController();
   const panelWidth = loadPanelWidth();
@@ -67,13 +82,16 @@ export default function App() {
   let accountHint: string | undefined;
 
   const current = createMemo(() => songs.find((s) => s.id === currentId()) ?? songs[0]);
+  const editing = createMemo(() => draft()?.id === current().id);
+  const canEdit = () => current().status === 'ok' && (!current().drive || !!current().drive!.writeAs);
   // a file that can't be read right now shows no chords, not the last ones read
-  const text = () => (current().status === 'ok' ? current().text : '');
+  const text = () => (editing() ? draft()!.text : current().status === 'ok' ? current().text : '');
   const written = createMemo(() => parseSong(text()));
   const capo = () => capoChoice() ?? written().capo;
   // the song as displayed: chords renamed so it sounds the same with the chosen capo
   const shown = createMemo(() => {
-    const shift = written().capo - capo();
+    // while editing, the preview shows the chords as typed
+    const shift = editing() ? 0 : written().capo - capo();
     return shift === 0 ? written() : parseSong(text(), shift);
   });
 
@@ -87,6 +105,8 @@ export default function App() {
 
   // read a remembered file again, so edits made elsewhere show up
   const refresh = async (id: string) => {
+    // the open draft keeps its song as it is; saving checks for changes made elsewhere
+    if (draft()?.id === id) return;
     const song = songs.find((s) => s.id === id);
     if (song?.drive) {
       if (song.status === 'ok' && hasToken()) await loadDrive(song.drive.fileId, true);
@@ -101,7 +121,18 @@ export default function App() {
     }
   };
 
+  /** Close the editor, asking first when that loses changes. False when the user keeps editing. */
+  const leaveDraft = () => {
+    const d = draft();
+    if (d && isDirty(d) && !confirm('Discard your unsaved changes to this song?')) return false;
+    setDraft(null);
+    return true;
+  };
+
   const select = (id: string) => {
+    if (id !== currentId() && leaveDraft()) show(id);
+  };
+  const show = (id: string) => {
     setCurrentId(id);
     setCapoChoice(null);
     setActiveChord(null);
@@ -115,10 +146,10 @@ export default function App() {
 
   // opened files join the list (a file with the same name replaces the old one); show the first
   const add = (files: LocalFile[]) => {
-    if (!files.length) return;
+    if (!files.length || !leaveDraft()) return;
     for (const f of files) put(entry(f));
     void remember(files);
-    select(files[0].name);
+    show(files[0].name);
   };
 
   // after a browser restart, Chrome asks again before the app may read a remembered file
@@ -127,7 +158,7 @@ export default function App() {
   };
 
   const remove = (id: string) => {
-    if (id === 'demo.md') return;
+    if (id === 'demo.md' || !leaveDraft()) return;
     const i = songs.findIndex((s) => s.id === id);
     const fileId = songs[i]?.drive?.fileId;
     if (fileId) {
@@ -140,7 +171,7 @@ export default function App() {
     });
     // (the store still shows the old list until the next microtask)
     const left = songs.filter((s, j) => j !== i && !(fileId && s.drive?.fileId === fileId));
-    select(left[Math.max(0, Math.min(i, left.length) - 1)]?.id ?? 'demo.md');
+    show(left[Math.max(0, Math.min(i, left.length) - 1)]?.id ?? 'demo.md');
   };
 
   // ------------------------------------------------------------ Google Drive
@@ -190,7 +221,7 @@ export default function App() {
           label: label(s.title, s.markdown),
           text: s.markdown,
           status: 'ok',
-          drive: { fileId, editUrl: s.editUrl, isDoc: s.isDoc, note: s.note },
+          drive: { fileId, editUrl: s.editUrl, isDoc: s.isDoc, writeAs: s.writeAs, note: s.note },
         }),
       );
       rememberDrive(fileId, fileName(file.name));
@@ -244,6 +275,79 @@ export default function App() {
     await Promise.all(picked.map((f) => loadDrive(f.id)));
   };
 
+  // ---------------------------------------------------------------- editing
+
+  const startEdit = () => setDraft({ id: current().id, base: current().text, text: toEditor(current().text) });
+  // changes the draft that is open, unless it was closed or swapped in the meantime
+  const patchDraft = (id: string, change: Partial<Draft>) => setDraft((d) => (d?.id === id ? { ...d, ...change } : d));
+  const setSongText = (id: string, saved: string) =>
+    setSongs((list) => {
+      const s = list.find((x) => x.id === id);
+      if (!s) return;
+      s.text = saved;
+      s.label = label(s.drive ? s.label : id, saved);
+    });
+
+  /**
+   * Save the draft to its file, unless the file no longer reads as `base`: then
+   * someone else changed it, and the user picks a version. Called from a click
+   * or key press, since it may ask for permission or a Google sign-in.
+   */
+  const save = async (base = draft()?.base ?? '') => {
+    const d = draft();
+    const song = songs.find((s) => s.id === d?.id);
+    if (!d || !song || d.saving) return;
+    const out = toFile(d.text, base);
+    const { handle, drive } = song;
+    patchDraft(d.id, { saving: true, error: undefined, conflict: undefined });
+    try {
+      if (!handle && !drive) {
+        const f = await saveAs(d.id === 'demo.md' ? suggestName(d.text) : d.id, out);
+        if (!f) return;
+        put(entry(f));
+        // the draft moves along to the new file
+        patchDraft(d.id, { id: f.name, base: out, saving: false });
+        setCurrentId(f.name);
+        setLastSong(f.name);
+        await remember([f]).catch(() => {});
+        return;
+      }
+      if (drive) await signIn(accountHint);
+      else if (!(await requestWrite(handle!))) {
+        patchDraft(d.id, { error: 'Your browser needs your permission before Leadsheet may change this file. Save again to allow it.' });
+        return;
+      }
+      const now = drive ? await readDriveText(drive.fileId) : (await readHandle(handle!)).text;
+      if (now !== base && now !== out) {
+        patchDraft(d.id, { conflict: now });
+        return;
+      }
+      if (now !== out) await (drive ? writeDriveText(drive.fileId, out, drive.writeAs!) : writeHandle(handle!, out));
+      setSongText(d.id, out);
+      patchDraft(d.id, { base: out });
+    } catch (e) {
+      console.warn('Saving the song failed', e);
+      const why =
+        e instanceof DriveError
+          ? e.message
+          : drive
+            ? 'Couldn’t reach Google Drive.'
+            : (e as DOMException).name === 'NotFoundError'
+              ? 'The file was moved, renamed or deleted.'
+              : 'The browser couldn’t write the file.';
+      patchDraft(d.id, { error: `Not saved. ${why} Your changes are still here.` });
+    } finally {
+      patchDraft(d.id, { saving: false });
+    }
+  };
+
+  const takeTheirs = () => {
+    const d = draft();
+    if (d?.conflict === undefined) return;
+    setSongText(d.id, d.conflict);
+    setDraft({ id: d.id, base: d.conflict, text: toEditor(d.conflict) });
+  };
+
   // Drive's "Open with" (or a ?doc= link) names the files to show
   const openFromUrl = () => {
     const request = parseOpenRequest(location.search);
@@ -257,7 +361,7 @@ export default function App() {
       addDrive(id, name);
       rememberDrive(id, name);
     }
-    select(driveId(request.fileIds[0]));
+    show(driveId(request.fileIds[0]));
   };
 
   // remembered files come back, read again from disk; the last song shown opens
@@ -271,10 +375,10 @@ export default function App() {
     }
     const last = lastSong();
     // (the store may not show the songs just added yet, so check the loaded list)
-    if (last && remembered.some((r) => r.id === last)) select(last);
+    if (last && remembered.some((r) => r.id === last)) show(last);
     // a Drive song shows its placeholder until it is read; then the tab last shown
     const lastDrive = last?.startsWith('drive:') && /^drive:([^#]+)/.exec(last)![1];
-    if (lastDrive && loadRememberedDrive().some((d) => d.fileId === lastDrive)) select(driveId(lastDrive));
+    if (lastDrive && loadRememberedDrive().some((d) => d.fileId === lastDrive)) show(driveId(lastDrive));
   };
 
   const setViewPart = (key: ViewKey, on: boolean) => {
@@ -298,6 +402,11 @@ export default function App() {
     // coming back to the app picks up edits made to the open song in the meantime
     const onFocus = () => void refresh(currentId());
     window.addEventListener('focus', onFocus);
+    const onUnload = (e: BeforeUnloadEvent) => {
+      const d = draft();
+      if (d && isDirty(d)) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', onUnload);
     // the group keeps its panels' shares when it changes size; keep the chord
     // panel at its width in pixels instead, as it was before it was resizable
     // (a frame later, once the group has rescaled its panels)
@@ -309,6 +418,7 @@ export default function App() {
     if (shell) keepWidth.observe(shell);
     return () => {
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('beforeunload', onUnload);
       keepWidth.disconnect();
       cancelAnimationFrame(frame);
     };
@@ -320,6 +430,7 @@ export default function App() {
         'viewer',
         {
           dragging: dragging(),
+          editing: editing(),
           'hide-lyricchords': !view.lyricchords,
           'hide-tabs': !view.tabs,
           'hide-guitar': !view.guitar,
@@ -347,6 +458,7 @@ export default function App() {
         onOpen={open}
         onOpenDrive={canPick ? () => pickDrive() : undefined}
         onRemove={current().id === 'demo.md' ? undefined : () => remove(current().id)}
+        onEdit={canEdit() && !editing() ? startEdit : undefined}
         edit={
           current().drive?.editUrl
             ? { url: current().drive!.editUrl!, label: current().drive!.isDoc ? 'Edit in Docs' : 'Open in Drive' }
@@ -390,13 +502,30 @@ export default function App() {
               )
             }
           >
-            <SongView
-              songId={current().id}
-              song={shown()}
-              view={view}
-              activeChord={activeChord()}
-              onChordHover={setActiveChord}
-            />
+            <div class="work">
+              <Show when={editing()}>
+                <SongEditor
+                  text={draft()?.text ?? ''}
+                  onInput={(t) => patchDraft(current().id, { text: t })}
+                  dirty={!!draft() && isDirty(draft()!)}
+                  saving={!!draft()?.saving}
+                  error={draft()?.error}
+                  conflict={draft()?.conflict !== undefined}
+                  saveLabel={current().handle || current().drive ? 'Save' : canSaveAs() ? 'Save as…' : 'Download'}
+                  onSave={() => save()}
+                  onOverwrite={() => save(draft()?.conflict)}
+                  onTakeTheirs={takeTheirs}
+                  onClose={leaveDraft}
+                />
+              </Show>
+              <SongView
+                songId={current().id}
+                song={shown()}
+                view={view}
+                activeChord={activeChord()}
+                onChordHover={setActiveChord}
+              />
+            </div>
           </Show>
         </ResizablePanel>
         <ResizableHandle
