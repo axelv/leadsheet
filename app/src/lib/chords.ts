@@ -161,7 +161,7 @@ export function typesetInlineChords(container: Element, shift = 0) {
   while (walker.nextNode()) {
     const n = walker.currentNode as Text;
     // skip code, rendered sheets and the explanatory note of "Guitar chords" sections
-    if (n.parentElement?.closest('pre, code, .sheet, table, .ch, p.sec-guitar')) continue;
+    if (n.parentElement?.closest('pre, code, .sheet, .tabs, table, .ch, p.sec-guitar')) continue;
     if (/(^|\s)[A-G]/.test(n.nodeValue ?? '')) nodes.push(n);
   }
   for (const n of nodes) {

@@ -1,3 +1,23 @@
+## Tabs
+
+A ```` ```tab ```` block holds plain ASCII tab and is drawn with strings, bars and fret numbers (`src/lib/tab.ts`):
+
+````markdown
+```tab
+    A2  A1  C1  A1
+G|--2--------------|
+D|-----------------|
+A|------0-------0--|
+E|-----------------|
+B|----------1------|
+```
+````
+
+- The labels name the strings, top line first, so any number of strings works. A blank line starts the next row.
+- Names above the strings are notes when each is a letter and a digit, and they match the frets below (or can't be chords, like `A1`). Other chord names are clickable chords.
+- Tabs don't move with the capo.
+- A block without string lines shows as plain text. Tabs in ```` ```text ```` blocks (and so in Google Docs) also stay plain text.
+
 ## Google Drive ("Open with")
 
 Leadsheet opens songs stored in Google Drive: Google Docs (one song per Doc, or one per tab) and `.md` files.
