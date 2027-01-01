@@ -104,6 +104,11 @@ pre.tab { font-size: .85rem; }
 .kbd .cl { font-size: 5px; fill: #999; text-anchor: middle; font-family: system-ui, sans-serif; }
 .pc .unknown, .panel .unknown { font-size: .8rem; color: #777; font-style: italic; }
 
+/* a section that plays the chord another way */
+.pc .secv { margin-top: .45rem; padding-top: .35rem; border-top: 1px dashed var(--line); }
+.pc .sectop { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: .25rem; font-size: .8rem; font-weight: 600; }
+.pc .sectop .notes { font-weight: 400; }
+
 /* play buttons on the chord cards */
 .pc .instr { display: flex; align-items: center; gap: .45rem; }
 .pc .instr .kbdwrap { flex: 1; min-width: 0; }
@@ -182,7 +187,7 @@ pre.tab { font-size: .85rem; }
 
 /* view switches hide parts of the song and panel */
 .hide-lyricchords .sheet .seg .c, .hide-lyricchords .sheet .chords-only { display: none; }
-.hide-piano .pc .instr, .hide-piano .pc .notes, .hide-piano .pc .unknown, .hide-piano .pc .sounds { display: none; }
+.hide-piano .pc .instr, .hide-piano .pc .secv, .hide-piano .pc .notes, .hide-piano .pc .unknown, .hide-piano .pc .sounds { display: none; }
 .hide-piano .pc:not(.has-guitar) { display: none; }
 .hide-piano .pc .gwrap { border-top: none; margin-top: 0; }
 .pc .gwrap .std { font-size: .7rem; color: #777; font-style: italic; }

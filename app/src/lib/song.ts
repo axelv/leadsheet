@@ -4,7 +4,7 @@
 import { Marked, type Tokens } from 'marked';
 import { chordHTML, chordKey, esc, renderSheet, transpose, typesetInlineChords } from './chords';
 import { diagramSVG, parseBlock, shiftFrets, standardShape, type Frets } from './guitar';
-import { keyboardSVG, parsePianoBlock, voiceSong, type PianoChord, type PianoSpec } from './piano';
+import { keyboardSVG, parsePianoBlock, voiceSong, voiceSpec, type PianoChord, type PianoSpec } from './piano';
 import { parseTab, renderTab } from './tab';
 import { scoreTab, tempoIn, type TabScore } from './tabPlay';
 
@@ -29,10 +29,19 @@ export type Song = {
    * null when the chord can't be worked out.
    */
   piano: Map<string, PianoChord | null>;
+  /** Sections that voice some chords their own way; those chords carry the index here as data-voicing. */
+  sectionPiano: SectionPiano[];
   /** What the play button of each drawn tab plays, by its data-tab number. */
   tabs: TabScore[];
   headings: Heading[];
 };
+
+/** The chords a ```piano block inside one section voices for that section only, by chordKey. */
+export type SectionPiano = { title: string; piano: Map<string, PianoChord | null> };
+
+/** How the piano plays a chord of the song: as its section says (its data-voicing), else as the whole song does. */
+export const voicingOf = (song: Song, chord: string, section?: string): PianoChord | null | undefined =>
+  (section === undefined ? undefined : song.sectionPiano[Number(section)]?.piano.get(chordKey(chord))) ?? song.piano.get(chordKey(chord));
 
 /** Parse a song, with every chord moved by `shift` semitones (song capo minus the chosen capo). */
 export function parseSong(markdown: string, shift = 0): Song {
@@ -65,7 +74,6 @@ export function parseSong(markdown: string, shift = 0): Song {
         }
         if (token.lang === 'piano') {
           const found = parsePianoBlock(token.text);
-          for (const v of found) specs.set(chordKey(v.name), v);
           pianoBlocks.push(found);
           return `<div class="pchords" data-block="${pianoBlocks.length - 1}"></div>`;
         }
@@ -91,6 +99,28 @@ export function parseSong(markdown: string, shift = 0): Song {
   root.querySelectorAll<HTMLElement>('.ch[data-chord]').forEach((el) => addChord(el.dataset.chord!));
   for (const block of pianoBlocks) for (const v of block) addChord(v.name);
 
+  // a ```piano block among a section's chords is for that section, any other for the whole song
+  const sections: { els: Element[]; specs: Map<string, PianoSpec> }[] = [];
+  const blockSection = new Map<number, number>();
+  for (const els of sectionsOf(root)) {
+    const within = (sel: string) => els.flatMap((e) => (e.matches(sel) ? [e] : [...e.querySelectorAll(sel)]));
+    const blocks = within('.pchords[data-block]').map((e) => Number((e as HTMLElement).dataset.block));
+    const own = els[0].tagName === 'H2' && within('.sheet, .tabs, pre.tab').length > 0;
+    const into = own ? new Map<string, PianoSpec>() : specs;
+    for (const b of blocks) {
+      for (const v of pianoBlocks[b] ?? []) into.set(chordKey(v.name), v);
+      if (own) blockSection.set(b, sections.length);
+    }
+    if (own && into.size) sections.push({ els, specs: into });
+  }
+  // a chord played only in sections that voice it themselves has no other voicing: take the first
+  const elsewhere = new Set(
+    [...root.querySelectorAll<HTMLElement>('.ch[data-chord]')]
+      .filter((el) => !el.closest('.gchords') && !sections.some((s) => s.specs.has(chordKey(el.dataset.chord!)) && s.els.some((e) => e.contains(el))))
+      .map((el) => chordKey(el.dataset.chord!)),
+  );
+  for (const s of sections) for (const [key, v] of s.specs) if (!elsewhere.has(key) && !specs.has(key)) specs.set(key, v);
+
   // chords the song gives no shape for get the usual one, when it's a plain chord
   const standardShapes = new Set<string>();
   for (const c of chords) {
@@ -107,8 +137,20 @@ export function parseSong(markdown: string, shift = 0): Song {
     chords.map((c) => ({ key: chordKey(c), concert: transpose(c, capo), spec: specs.get(chordKey(c)) })),
     capo,
   );
+  const sectionPiano: SectionPiano[] = sections.map((s) => ({
+    title: s.els[0].textContent?.trim() ?? '',
+    piano: new Map([...s.specs].map(([key, v]) => [key, voiceSpec(transpose(v.name, capo), v, capo)])),
+  }));
   root.querySelectorAll<HTMLElement>('.pchords[data-block]').forEach((el) => {
-    el.innerHTML = pianoFigures(pianoBlocks[+el.dataset.block!], piano, capo);
+    const b = Number(el.dataset.block);
+    const own = sectionPiano[blockSection.get(b) ?? -1]?.piano;
+    el.innerHTML = pianoFigures(pianoBlocks[b] ?? [], own ?? piano, capo);
+  });
+  sections.forEach((s, i) => {
+    for (const e of s.els)
+      e.querySelectorAll<HTMLElement>('.ch[data-chord]').forEach((el) => {
+        if (s.specs.has(chordKey(el.dataset.chord!))) el.dataset.voicing = String(i);
+      });
   });
 
   const headings: Heading[] = [...root.querySelectorAll('h1, h2')].map((h, i) => {
@@ -135,6 +177,7 @@ export function parseSong(markdown: string, shift = 0): Song {
     shapes,
     standardShapes,
     piano,
+    sectionPiano,
     tabs,
     headings,
   };
@@ -166,21 +209,24 @@ function detectCapo(root: Element): number {
 // Tag whole "## ..." sections that hold only guitar boxes or only tabs, so the
 // view toggles hide their heading and notes too.
 function markSections(root: Element) {
-  let group: Element[] = [];
-  const flush = () => {
+  for (const group of sectionsOf(root)) {
     const blocks = group.slice(1).filter((e) => e.tagName !== 'P');
     if (group[0]?.tagName === 'H2' && blocks.length) {
       if (blocks.every((e) => e.matches('.gchords'))) group.forEach((e) => e.classList.add('sec-guitar'));
       else if (blocks.every((e) => e.matches('.pchords'))) group.forEach((e) => e.classList.add('sec-piano'));
       else if (blocks.every((e) => e.matches('pre.tab, .tabs'))) group.forEach((e) => e.classList.add('sec-tabs'));
     }
-    group = [];
-  };
-  for (const el of root.children) {
-    if (el.tagName === 'H2' || el.tagName === 'H1') flush();
-    group.push(el);
   }
-  flush();
+}
+
+/** The song's elements by section: each starts with its "#" or "##" heading, except what comes before the first. */
+function sectionsOf(root: Element): Element[][] {
+  const out: Element[][] = [];
+  for (const el of root.children) {
+    if (!out.length || el.tagName === 'H2' || el.tagName === 'H1') out.push([]);
+    out[out.length - 1].push(el);
+  }
+  return out;
 }
 
 // Songs may come from other people's files: drop anything that could run code.
