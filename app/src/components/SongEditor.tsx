@@ -70,7 +70,8 @@ export function SongEditor(props: Props) {
         autocapitalize="off"
         autocomplete="off"
         value={props.text}
-        onInput={(e: InputEvent) => props.onInput((e.target as HTMLTextAreaElement).value)}
+        // not onInput: on real typing, Textarea has put the old value back before that runs
+        onValueChange={(text) => props.onInput(text)}
       />
     </section>
   );
