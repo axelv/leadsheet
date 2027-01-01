@@ -16,6 +16,8 @@ B|----------1------|
 - The labels name the strings, top line first, so any number of strings works. A blank line starts the next row.
 - Names above the strings are notes when each is a letter and a digit, and they match the frets below (or can't be chords, like `A1`). Other chord names are clickable chords.
 - Tabs don't move with the capo.
+- The play button plays the tab (`src/lib/tabPlay.ts`), a guitar tab with the song's capo on, a bass tab as written. Every bar lasts four beats and notes fall where they are typed in it, at 90 bpm or what the tab or song says (`96 bpm`, `tempo 96`). Repeat signs aren't followed.
+- The octave of the strings comes from note names over the tab when there are any, else from the number and names of the strings. A tab whose strings can't be told has no play button.
 - A block without string lines shows as plain text. Tabs in ```` ```text ```` blocks (and so in Google Docs) also stay plain text.
 
 ## Google Drive ("Open with")

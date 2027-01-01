@@ -107,11 +107,11 @@ pre.tab { font-size: .85rem; }
 /* play buttons on the chord cards */
 .pc .instr { display: flex; align-items: center; gap: .45rem; }
 .pc .instr .kbdwrap { flex: 1; min-width: 0; }
-.pc .play { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--accent); cursor: pointer; transition: background-color .15s, border-color .15s; }
-.pc .play svg { margin-left: 2px; }
-.pc .play:hover { background: #fdf1ea; border-color: var(--accent); }
-.pc .play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pc .play:active { background: #fbe3d6; }
+:is(.pc, .tabs) .play { flex: none; display: grid; place-items: center; width: 1.75rem; height: 1.75rem; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--accent); cursor: pointer; transition: background-color .15s, border-color .15s; }
+:is(.pc, .tabs) .play svg { margin-left: 2px; }
+:is(.pc, .tabs) .play:hover { background: #fdf1ea; border-color: var(--accent); }
+:is(.pc, .tabs) .play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:is(.pc, .tabs) .play:active { background: #fbe3d6; }
 .content .ch[data-chord] { cursor: pointer; }
 
 /* guitar chord boxes */
@@ -139,7 +139,12 @@ pre.tab { font-size: .85rem; }
 .unplayable { font-size: .75rem; color: #777; font-style: italic; }
 
 /* drawn tabs: a long row scrolls sideways */
-.tabs { margin: .6rem 0 1rem; }
+.tabs { display: flex; align-items: center; gap: .45rem; margin: .6rem 0 1rem; }
+.tabs .tabrows { min-width: 0; }
+.tabs .play:not(.playing) .halt, .tabs .play.playing .go { display: none; }
+.tabs .play.playing svg { margin-left: 0; }
+.tabdia .cursor { stroke: var(--accent); stroke-width: 2; opacity: .6; visibility: hidden; }
+.tabdia .cursor.on { visibility: visible; }
 .tabs .tabrow { overflow-x: auto; }
 .tabs .tabrow + .tabrow { margin-top: .6rem; }
 .tabs .tabnote { margin: 0; font-size: .8rem; color: #6b6b66; }

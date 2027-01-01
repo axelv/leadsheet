@@ -1,7 +1,8 @@
 import { createEffect, createStore, For, onSettled } from 'solid-js';
 import { chordKey } from '../lib/chords';
 import type { Heading, Song } from '../lib/song';
-import { playChord } from '../lib/sound';
+import { playChord, playTab, stopTab } from '../lib/sound';
+import { moveCursor } from '../lib/tab';
 import type { View } from '../lib/view';
 
 type Props = {
@@ -83,6 +84,40 @@ export function SongView(props: Props) {
     },
   );
 
+  // the tab being played leaves the page when the song is redrawn or tabs are hidden
+  createEffect(
+    () => [props.song.html, props.view.tabs],
+    () => stopTab(),
+  );
+  onSettled(() => stopTab);
+
+  // play a drawn tab, with a line moving over it; the same button stops it
+  function toggleTab(button: HTMLButtonElement) {
+    if (button.classList.contains('playing')) return stopTab();
+    const score = props.song.tabs[Number(button.dataset.tab)];
+    if (!score) return;
+    const rows = [...button.parentElement!.querySelectorAll<SVGSVGElement>('.tabdia')];
+    const show = (playing: boolean) => {
+      button.classList.toggle('playing', playing);
+      button.title = playing ? 'Stop tab' : 'Play tab';
+      button.setAttribute('aria-label', button.title);
+    };
+    // a capo goes on the guitar; the bass plays what is written
+    void playTab(
+      score,
+      score.instrument === 'guitar' ? props.song.capo : 0,
+      (t) => {
+        const bar = score.bars.find((b) => t < b.t1);
+        rows.forEach((svg, i) => moveCursor(svg, bar?.row === i ? bar.c0 + ((t - bar.t0) / (bar.t1 - bar.t0)) * (bar.c1 - bar.c0) : null));
+      },
+      () => {
+        show(false);
+        rows.forEach((svg) => moveCursor(svg, null));
+      },
+    );
+    show(true);
+  }
+
   const jump = (id: string) => {
     const el = content.querySelector<HTMLElement>(`#${id}`);
     if (el) scroller.scrollTo({ top: el.offsetTop - 12 });
@@ -126,6 +161,8 @@ export function SongView(props: Props) {
             }
           }}
           onClick={(e) => {
+            const play = (e.target as Element).closest<HTMLButtonElement>('button[data-tab]');
+            if (play) return toggleTab(play);
             // click a chord to hear it: as its guitar shape when guitar chords are shown, else on piano;
             // in a ```piano block (its name or its keyboard) always on piano
             const fig = (e.target as Element).closest('.pchords figure');

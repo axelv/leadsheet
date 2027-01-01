@@ -1,5 +1,6 @@
 // Play chords on the Faust instruments in dsp/: piano.dsp (a sampled piano) and
-// guitar.dsp (a waveguide steel-string guitar). `pnpm dsp` compiles them to
+// guitar.dsp (a waveguide steel-string guitar), and tabs on the guitar or
+// bass.dsp (a plucked bass string). `pnpm dsp` compiles them to
 // WebAssembly in public/faust/; here they run as polyphonic AudioWorklet nodes.
 // The samples a .dsp reads with `soundfile` are bundled in
 // public/samples/<instrument>/. In the dev server, instruments built from
@@ -15,11 +16,12 @@ import { transpose } from './chords';
 import type { Frets } from './guitar';
 import { fetchSound, mySoundsWanted } from './mysounds';
 import { chordNotes, type PianoChord } from './piano';
+import type { TabScore } from './tabPlay';
 
 /** Open strings, low E to high e, as MIDI notes. */
 export const TUNING = [40, 45, 50, 55, 59, 64];
 
-type Instrument = 'piano' | 'guitar';
+type Instrument = 'piano' | 'guitar' | 'bass';
 type PolyNode = FaustPolyAudioWorkletNode | FaustPolyScriptProcessorNode;
 
 const BASE = import.meta.env.BASE_URL;
@@ -65,6 +67,7 @@ function hasLocal(inst: Instrument): Promise<boolean> {
 
 /** The source to prefer over the built-in instrument, if any. */
 async function preferred(inst: Instrument): Promise<Source | null> {
+  if (inst === 'bass') return null; // only built in
   if (await hasLocal(inst)) return local(inst);
   if (wantsMine) return mine(inst);
   return null;
@@ -152,6 +155,7 @@ export function preload() {
       if (yes) getModules(inst, local(inst)).catch(() => {});
     });
   }
+  getModules('bass', builtin('bass')).catch(() => {});
   void loadMySounds();
 }
 
@@ -250,6 +254,7 @@ function releaseAll() {
 type Note = [number, number, number];
 
 async function play(inst: Instrument, notes: Note[], hold: number) {
+  stopTab();
   const id = ++playId;
   let node: PolyNode;
   try {
@@ -266,6 +271,78 @@ async function play(inst: Instrument, notes: Note[], hold: number) {
     held.push({ node, pitch });
   }
   releaseTimer = setTimeout(releaseAll, (hold + 0.03) * 1000);
+}
+
+let endTab: (() => void) | null = null;
+/** Stop the tab that is playing, if any. */
+export function stopTab() {
+  endTab?.();
+}
+
+/**
+ * Play a tab, `capo` frets up. `onTime` gets the time in the tab, in seconds, on
+ * every frame; `onEnd` is called once, when it ends or something else plays.
+ */
+export async function playTab(score: TabScore, capo: number, onTime: (t: number) => void, onEnd: () => void) {
+  stopTab();
+  const id = ++playId;
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let frame = 0;
+  const end = () => {
+    if (endTab !== end) return;
+    endTab = null;
+    clearInterval(timer);
+    cancelAnimationFrame(frame);
+    if (id === playId) {
+      playId++; // in case the instrument is still loading
+      releaseAll();
+    }
+    onEnd();
+  };
+  endTab = end;
+  let node: PolyNode;
+  try {
+    node = await instrument(score.instrument);
+  } catch (e) {
+    console.warn(`Couldn't play the ${score.instrument}:`, e);
+    end();
+    return;
+  }
+  if (id !== playId) return;
+  releaseAll();
+  const t0 = node.context.currentTime + 0.1;
+  const offs: { pitch: number; at: number }[] = [];
+  let next = 0;
+  // notes are handed over just before they sound, so that stopping is immediate
+  const tick = () => {
+    const now = node.context.currentTime - t0;
+    const until = now + 0.2;
+    for (;;) {
+      offs.sort((a, b) => a.at - b.at);
+      const note = score.notes[next];
+      const off = offs[0];
+      if (off && off.at < until && (!note || off.at <= note.at)) {
+        node.keyOff(0, off.pitch, 0, t0 + off.at);
+        offs.shift();
+        held.splice(held.findIndex((h) => h.pitch === off.pitch), 1);
+      } else if (note && note.at < until) {
+        const pitch = note.pitch + capo;
+        node.keyOn(0, pitch, Math.round(note.vel * 127), t0 + note.at);
+        held.push({ node, pitch });
+        // let go a hair early, so a repeated note is struck again
+        offs.push({ pitch, at: note.at + Math.max(0.03, note.hold - 0.01) });
+        next++;
+      } else break;
+    }
+    if (now > score.length) end();
+  };
+  const draw = () => {
+    onTime(Math.max(0, node.context.currentTime - t0));
+    frame = requestAnimationFrame(draw);
+  };
+  timer = setInterval(tick, 50);
+  tick();
+  draw();
 }
 
 /** Piano notes (MIDI) struck together; the bass note, if any, a hair earlier. */
