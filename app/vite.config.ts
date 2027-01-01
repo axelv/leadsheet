@@ -32,7 +32,14 @@ function localInstruments(): Plugin {
   };
 }
 
+// which version this is, shown under the chord panel; only a deploy from GitHub has one
+const { GITHUB_SHA, GITHUB_REPOSITORY } = process.env;
+const version = GITHUB_SHA
+  ? { commit: GITHUB_SHA.slice(0, 7), url: `https://github.com/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}`, built: new Date().toISOString() }
+  : null;
+
 export default defineConfig({
+  define: { __VERSION__: JSON.stringify(version) },
   plugins: [localInstruments(), solid({ start: true, diagnostics: true })],
   optimizeDeps: {
     // share one copy of the ui-sdk core between the app and @ui-sdk/solid in dev
