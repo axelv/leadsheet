@@ -55,6 +55,7 @@ Everything in Leadsheet serves one of two moments. When they conflict, recall wi
 - Markdown songs with chords above lyrics in ```` ```text ```` blocks, sections as headings.
 - Capo-aware transposition: the song says `Capo 2`, you pick your own capo (or none) and every chord moves.
 - A chord panel with piano and guitar diagrams; custom guitar shapes in ```` ```guitar ```` blocks.
+- Tabs for any number of strings, drawn from plain ASCII tab in ```` ```tab ```` blocks.
 - Chord playback on piano and guitar.
 - Songs from Google Drive (Docs and `.md`), local files, installable PWA.
 

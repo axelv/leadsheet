@@ -138,6 +138,25 @@ pre.tab { font-size: .85rem; }
 .pc .sounds { font-size: .75rem; color: #6b6b66; margin: -.15rem 0 .25rem; }
 .unplayable { font-size: .75rem; color: #777; font-style: italic; }
 
+/* drawn tabs: a long row scrolls sideways */
+.tabs { margin: .6rem 0 1rem; }
+.tabs .tabrow { overflow-x: auto; }
+.tabs .tabrow + .tabrow { margin-top: .6rem; }
+.tabs .tabnote { margin: 0; font-size: .8rem; color: #6b6b66; }
+.tabdia { display: block; font-family: system-ui, sans-serif; }
+.tabdia .st { stroke: #999; stroke-width: .8; }
+.tabdia .bar { stroke: #555; stroke-width: 1; }
+.tabdia .gap { fill: #fff; }
+.tabdia .sn { font-size: 11px; fill: #6b6b66; }
+.tabdia .fret { font-size: 13px; font-weight: 650; fill: #1d1d1f; }
+.tabdia .tech { font-size: 11px; fill: #555; }
+.tabdia .tn { font-size: 11px; fill: #6b6b66; }
+.tabdia .tx { font-size: 11px; font-style: italic; fill: #6b6b66; }
+.tabdia .ch { font-size: 14px; fill: var(--accent); }
+.tabdia .ch .sup { font-size: .68em; }
+/* SVG text has no background to tint */
+.tabdia .ch.hl { text-decoration: underline; }
+
 /* view switches */
 .toggles { display: grid; gap: .15rem; }
 .toggles label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .1rem; font-size: .9rem; cursor: pointer; user-select: none; }
@@ -164,7 +183,7 @@ pre.tab { font-size: .85rem; }
 .pc .gwrap .std { font-size: .7rem; color: #777; font-style: italic; }
 .hide-guitar .pc .gwrap, .hide-guitar .sec-guitar { display: none; }
 .hide-piano .sec-piano, .hide-piano .pchords { display: none; }
-.hide-tabs .sec-tabs, .hide-tabs pre.tab { display: none; }
+.hide-tabs .sec-tabs, .hide-tabs pre.tab, .hide-tabs .tabs { display: none; }
 
 /* narrow screens: one normal page scroll, panel under the song, no scrubber */
 @media (max-width: 800px) {

@@ -5,6 +5,7 @@ import { Marked, type Tokens } from 'marked';
 import { chordHTML, chordKey, esc, renderSheet, transpose, typesetInlineChords } from './chords';
 import { diagramSVG, parseBlock, shiftFrets, standardShape, type Frets } from './guitar';
 import { keyboardSVG, parsePianoBlock, voiceSong, type PianoChord, type PianoSpec } from './piano';
+import { renderTab } from './tab';
 
 export type Heading = { id: string; text: string; level: 1 | 2; section: 'guitar' | 'piano' | 'tabs' | null };
 
@@ -38,9 +39,11 @@ export function parseSong(markdown: string, shift = 0): Song {
   const marked = new Marked({
     renderer: {
       // ```text blocks become chord sheets, ```guitar blocks chord boxes, ```piano blocks
-      // keyboards (drawn once the whole song is voiced); other code renders as usual
+      // keyboards (drawn once the whole song is voiced), ```tab blocks drawn tabs; other code
+      // renders as usual
       code(token: Tokens.Code) {
         if (token.lang === 'text') return renderSheet(token.text, shift);
+        if (token.lang === 'tab') return renderTab(token.text, shift !== 0);
         if (token.lang === 'guitar') {
           const found = parseBlock(token.text);
           for (const g of found) shapes.set(chordKey(g.name), g.frets);
@@ -143,7 +146,7 @@ function pianoFigures(block: PianoSpec[], piano: Map<string, PianoChord | null>,
 function detectCapo(root: Element): number {
   for (const el of root.children) {
     if (el.tagName === 'H1') continue;
-    if (el.tagName === 'H2' || el.matches('.sheet, pre')) break;
+    if (el.tagName === 'H2' || el.matches('.sheet, .tabs, pre')) break;
     const m = /\bcapo\s*(\d+)/i.exec(el.textContent ?? '');
     if (m) return +m[1];
   }
@@ -159,7 +162,7 @@ function markSections(root: Element) {
     if (group[0]?.tagName === 'H2' && blocks.length) {
       if (blocks.every((e) => e.matches('.gchords'))) group.forEach((e) => e.classList.add('sec-guitar'));
       else if (blocks.every((e) => e.matches('.pchords'))) group.forEach((e) => e.classList.add('sec-piano'));
-      else if (blocks.every((e) => e.matches('pre.tab'))) group.forEach((e) => e.classList.add('sec-tabs'));
+      else if (blocks.every((e) => e.matches('pre.tab, .tabs'))) group.forEach((e) => e.classList.add('sec-tabs'));
     }
     group = [];
   };
