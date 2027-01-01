@@ -33,7 +33,8 @@ const STRING_RE = /^(\s*(?:([A-Ga-g][#b]?)\s*)?)(?=\||--)(.*)$/;
 const NOTE_RE = /^([A-G])([#b]?)(\d)$/;
 
 const PCS: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const pitchClass = (name: string) => (PCS[name[0].toUpperCase()] + (name[1] === '#' ? 1 : name[1] === 'b' ? 11 : 0)) % 12;
+/** "Bb" -> 10 */
+export const pitchClass = (name: string) => (PCS[name[0].toUpperCase()] + (name[1] === '#' ? 1 : name[1] === 'b' ? 11 : 0)) % 12;
 
 function parseString(line: string): TabString | null {
   const m = STRING_RE.exec(line);
@@ -104,6 +105,27 @@ export function parseTab(text: string): TabRow[] | null {
   }));
 }
 
+/** Columns with a bar line on most of the strings, left to right. */
+export function barColumns(strings: TabString[]): number[] {
+  const counts = new Map<number, number>();
+  for (const s of strings) for (const b of s.bars) counts.set(b, (counts.get(b) ?? 0) + 1);
+  return [...counts].filter(([, n]) => n * 2 > strings.length).map(([col]) => col).sort((a, b) => a - b);
+}
+
+/** Put a row's playback line at a column (fractions too), or take it away. */
+export function moveCursor(svg: SVGSVGElement, col: number | null) {
+  const line = svg.querySelector('.cursor');
+  if (!line) return;
+  line.classList.toggle('on', col !== null);
+  if (col === null) return;
+  const x = Number(svg.dataset.x0) + (col + 0.5) * CW;
+  line.setAttribute('x1', String(x));
+  line.setAttribute('x2', String(x));
+  // a long row scrolls along
+  const box = svg.parentElement!;
+  if (x < box.scrollLeft || x > box.scrollLeft + box.clientWidth - 2 * CW) box.scrollLeft = x - 4 * CW;
+}
+
 const CW = 8.5; // width of a column
 const SY = 15; // between strings
 const NY = 18; // height of a line of names
@@ -137,7 +159,7 @@ function rowSVG(row: TabRow): string {
   const h = Math.ceil(bottom + SY / 2 + below.length * NY + PAD);
 
   const names = strings.map((s) => s.label || '?').join(' ');
-  let s = `<svg class="tabdia" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Tab, strings from the top: ${esc(names)}">`;
+  let s = `<svg class="tabdia" data-x0="${x(0)}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="Tab, strings from the top: ${esc(names)}">`;
   above.forEach((n, i) => n.marks.forEach((t) => (s += nameSVG(t, n.kind, x(t.col), PAD + (i + 1) * NY - 6))));
 
   strings.forEach((str, i) => {
@@ -146,10 +168,9 @@ function rowSVG(row: TabRow): string {
   });
 
   // a bar written on most strings crosses them all
-  const counts = new Map<number, number>();
-  for (const str of strings) for (const b of str.bars) counts.set(b, (counts.get(b) ?? 0) + 1);
-  for (const [col, n] of counts) {
-    if (n * 2 <= strings.length) {
+  const full = barColumns(strings);
+  for (const col of new Set(strings.flatMap((str) => str.bars))) {
+    if (!full.includes(col)) {
       strings.forEach((str, i) => {
         if (str.bars.includes(col)) s += `<line class="bar" x1="${mid(col)}" x2="${mid(col)}" y1="${y(i) - 5}" y2="${y(i) + 5}"/>`;
       });
@@ -170,19 +191,25 @@ function rowSVG(row: TabRow): string {
   });
 
   below.forEach((n, i) => n.marks.forEach((t) => (s += nameSVG(t, n.kind, x(t.col), bottom + SY / 2 + (i + 1) * NY - 4))));
+  s += `<line class="cursor" y1="${top - 8}" y2="${bottom + 8}"/>`;
   return s + '</svg>';
 }
 
 /**
  * A ```tab block drawn; as plain text when there is nothing to draw. `moved`
  * says the song's chords are shown for another capo than the tab is written for.
+ * `playable` is the tab's place in the song's list of scores, for its play button.
  */
-export function renderTab(text: string, moved = false): string {
+export function renderTab(text: string, moved = false, playable?: number): string {
   const rows = parseTab(text);
   if (!rows) {
     const line = (l: string) => l.split(/(\s+)/).map((t) => (isChord(t) ? chordHTML(t) : esc(t))).join('');
     return `<pre class="tab">${text.trimEnd().split('\n').map(line).join('\n')}</pre>`;
   }
   const note = moved ? '<p class="tabnote">As written, for the song’s own capo.</p>' : '';
-  return `<div class="tabs">${note}${rows.map((r) => `<div class="tabrow">${rowSVG(r)}</div>`).join('')}</div>`;
+  const button =
+    playable === undefined
+      ? ''
+      : `<button type="button" class="play" data-tab="${playable}" aria-label="Play tab" title="Play tab"><svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path class="go" d="M3 1.5v9l7.5-4.5z" fill="currentColor"/><path class="halt" d="M2 2h8v8h-8z" fill="currentColor"/></svg></button>`;
+  return `<div class="tabs">${button}<div class="tabrows">${note}${rows.map((r) => `<div class="tabrow">${rowSVG(r)}</div>`).join('')}</div></div>`;
 }

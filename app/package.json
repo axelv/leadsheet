@@ -9,7 +9,7 @@
     "serve": "vite preview",
     "lint": "oxlint src",
     "test": "node --test 'src/**/*.test.ts'",
-    "dsp": "faust2wasm-ts dsp/piano.dsp public/faust/piano -poly -no-template && faust2wasm-ts dsp/guitar.dsp public/faust/guitar -poly -no-template",
+    "dsp": "faust2wasm-ts dsp/piano.dsp public/faust/piano -poly -no-template && faust2wasm-ts dsp/guitar.dsp public/faust/guitar -poly -no-template && faust2wasm-ts dsp/bass.dsp public/faust/bass -poly -no-template",
     "import-mainstage": "node scripts/import-mainstage.mjs",
     "upload-mainstage": "node scripts/upload-mainstage.mjs"
   },

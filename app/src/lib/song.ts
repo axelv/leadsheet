@@ -5,7 +5,8 @@ import { Marked, type Tokens } from 'marked';
 import { chordHTML, chordKey, esc, renderSheet, transpose, typesetInlineChords } from './chords';
 import { diagramSVG, parseBlock, shiftFrets, standardShape, type Frets } from './guitar';
 import { keyboardSVG, parsePianoBlock, voiceSong, type PianoChord, type PianoSpec } from './piano';
-import { renderTab } from './tab';
+import { parseTab, renderTab } from './tab';
+import { scoreTab, tempoIn, type TabScore } from './tabPlay';
 
 export type Heading = { id: string; text: string; level: 1 | 2; section: 'guitar' | 'piano' | 'tabs' | null };
 
@@ -28,6 +29,8 @@ export type Song = {
    * null when the chord can't be worked out.
    */
   piano: Map<string, PianoChord | null>;
+  /** What the play button of each drawn tab plays, by its data-tab number. */
+  tabs: TabScore[];
   headings: Heading[];
 };
 
@@ -36,6 +39,8 @@ export function parseSong(markdown: string, shift = 0): Song {
   const shapes = new Map<string, Frets>();
   const specs = new Map<string, PianoSpec>();
   const pianoBlocks: PianoSpec[][] = [];
+  const tabs: TabScore[] = [];
+  const tempo = tempoIn(markdown);
   const marked = new Marked({
     renderer: {
       // ```text blocks become chord sheets, ```guitar blocks chord boxes, ```piano blocks
@@ -43,7 +48,11 @@ export function parseSong(markdown: string, shift = 0): Song {
       // renders as usual
       code(token: Tokens.Code) {
         if (token.lang === 'text') return renderSheet(token.text, shift);
-        if (token.lang === 'tab') return renderTab(token.text, shift !== 0);
+        if (token.lang === 'tab') {
+          const rows = parseTab(token.text);
+          const score = rows && scoreTab(rows, tempoIn(token.text) ?? tempo ?? undefined);
+          return renderTab(token.text, shift !== 0, score ? tabs.push(score) - 1 : undefined);
+        }
         if (token.lang === 'guitar') {
           const found = parseBlock(token.text);
           for (const g of found) shapes.set(chordKey(g.name), g.frets);
@@ -126,6 +135,7 @@ export function parseSong(markdown: string, shift = 0): Song {
     shapes,
     standardShapes,
     piano,
+    tabs,
     headings,
   };
 }
