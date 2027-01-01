@@ -67,7 +67,7 @@ So the **songwriter's layer** and **the capo problem** are largely solved. The v
 
 - Slash chords and inversions rendered and played correctly (`C/E`, `Am/G`).
 - A light way to pin an exact piano voicing to a chord, once, for the whole song: e.g. in a ```` ```piano ```` block, `C   E3 G3 C4 | G4` (left hand | right hand), mirroring how ```` ```guitar ```` blocks pin shapes.
-- Per-occurrence overrides when verse 2 is voiced differently from verse 1.
+- Overrides for one occurrence of a chord. (A ```` ```piano ```` block inside a section already voices that section its own way.)
 - The chord panel shows *your* voicing when one exists, and the textbook one otherwise.
 
 ### Ideas: licks, fills and melody fragments

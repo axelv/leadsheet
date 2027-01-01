@@ -1,6 +1,6 @@
 import { createEffect, createStore, For, onSettled } from 'solid-js';
 import { chordKey } from '../lib/chords';
-import type { Heading, Song } from '../lib/song';
+import { voicingOf, type Heading, type Song } from '../lib/song';
 import { playChord, playTab, stopTab } from '../lib/sound';
 import { moveCursor } from '../lib/tab';
 import type { View } from '../lib/view';
@@ -170,7 +170,7 @@ export function SongView(props: Props) {
             if (!el || window.getSelection()?.toString()) return;
             const chord = el.dataset.chord!;
             const key = chordKey(chord);
-            playChord(chord, props.song.capo, props.song.shapes.get(key), props.view.guitar && !fig, props.song.piano.get(key));
+            playChord(chord, props.song.capo, props.song.shapes.get(key), props.view.guitar && !fig, voicingOf(props.song, chord, el.dataset.voicing));
           }}
           onMouseOut={(e) => {
             if ((e.target as Element).closest('.ch[data-chord]')) props.onChordHover(null);

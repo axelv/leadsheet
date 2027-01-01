@@ -3,6 +3,7 @@ import { Select, SelectContent, SelectItem, SelectItemIndicator, SelectLabel, Se
 import { Switch, SwitchThumb } from '@ui-sdk/solid/switch';
 import { chordKey } from '../lib/chords';
 import { loadMySounds, mySoundsError, mySoundsState, preload } from '../lib/sound';
+import type { PianoChord } from '../lib/piano';
 import type { Song } from '../lib/song';
 import type { View, ViewKey } from '../lib/view';
 import { ChordCard } from './ChordCard';
@@ -25,6 +26,21 @@ const TOGGLES: [ViewKey, string][] = [
 ];
 
 const builtAt = __VERSION__ && new Date(__VERSION__.built).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** The sections that play a chord another way than the rest of the song, those that play it alike together. */
+function otherVoicings(song: Song, key: string): { titles: string; piano: PianoChord }[] {
+  const same = (c: PianoChord) => `${c.bass}|${c.notes.join()}`;
+  const usual = song.piano.get(key);
+  const found = new Map<string, { titles: string; piano: PianoChord }>();
+  for (const s of song.sectionPiano) {
+    const c = s.piano.get(key);
+    if (!c || (usual && same(c) === same(usual))) continue;
+    const before = found.get(same(c));
+    if (before) before.titles += `, ${s.title}`;
+    else found.set(same(c), { titles: s.title, piano: c });
+  }
+  return [...found.values()];
+}
 
 /** The side panel: capo, view switches, a card per chord in the song, and the app's version. */
 export function ChordPanel(props: Props) {
@@ -116,6 +132,7 @@ export function ChordPanel(props: Props) {
                   shape={props.song.shapes.get(chordKey(chord))}
                   standardShape={props.song.standardShapes.has(chordKey(chord))}
                   piano={props.song.piano.get(chordKey(chord)) ?? null}
+                  sections={otherVoicings(props.song, chordKey(chord))}
                   active={props.activeChord === chordKey(chord)}
                   onHover={props.onChordHover}
                 />

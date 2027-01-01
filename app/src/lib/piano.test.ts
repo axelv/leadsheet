@@ -1,7 +1,7 @@
 // Run with `pnpm test` (Node's own test runner; Node strips the types).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { chordNotes, parseNote, parsePianoBlock, voiceChord, voiceSong } from './piano.ts';
+import { chordNotes, parseNote, parsePianoBlock, voiceChord, voiceSong, voiceSpec } from './piano.ts';
 
 test('notes are named with their octave, C4 being middle C', () => {
   assert.equal(parseNote('C4'), 60);
@@ -86,4 +86,21 @@ test('unknown chords give null, unless the block spells out their notes', () => 
 test('chordNotes still spells root position from C3', () => {
   assert.deepEqual(chordNotes('Am7/C')!.notes, [57, 60, 64, 67]);
   assert.equal(chordNotes('Am7/C')!.bass, 48);
+});
+
+test('one chord can be voiced by several piano lines, moved with the capo', () => {
+  const [low, high, exact] = parsePianoBlock('Am7 top C5\nAm7 top E5\nAm7 E3 G3 C4');
+  assert.equal(voiceSpec('Am7', low)!.notes.at(-1), parseNote('C5'));
+  assert.equal(voiceSpec('Am7', high)!.notes.at(-1), parseNote('E5'));
+  assert.equal(voiceSpec('Bm7', low, 2)!.notes.at(-1), parseNote('D5'));
+  assert.deepEqual(voiceSpec('Am7', exact)!.notes, ['E3', 'G3', 'C4'].map(parseNote));
+});
+
+test('a top note without an octave lands between D4 and D5', () => {
+  const tops = (t: string) => parsePianoBlock(t).map((s) => 'top' in s && s.top);
+  assert.deepEqual(tops('Am6/C   top F#\nAm top C\nC top Eb'), ['F#4', 'C5', 'Eb4'].map(parseNote));
+  // D fits twice: the one nearest the line before
+  assert.deepEqual(tops('Am top C5\nD top D'), ['C5', 'D5'].map(parseNote));
+  assert.deepEqual(tops('Am top E4\nD top D'), ['E4', 'D4'].map(parseNote));
+  assert.deepEqual(tops('Am top H'), []);
 });

@@ -81,7 +81,7 @@ The piano plays a chord the way a pianist would: the bass (the root, or the note
 after the slash) low with the left hand, the other chord tones close together
 under a top note with the right hand. That top note is the lead tone.
 
-Set the lead tone for a chord in a ```` ```piano ```` block, once per song:
+Set the lead tone for a chord in a ```` ```piano ```` block, for the whole song:
 
 ````
 ```piano
@@ -92,8 +92,30 @@ Cmaj7    E3 G3 B3 C4
 ````
 
 - `top E5` voices the chord under E5. Notes are named with their octave: C4 is middle C.
+  Without one (`top F#`), the lead note is put between D4 and D5.
 - A list of notes (`E3 G3 B3 C4`) is played exactly as written, with no extra bass.
 - Write the chords and notes as they appear in the song. With a capo, they move up with the chords, so the piano still plays at sounding pitch.
+
+A block inside a `##` section that also has chords, lyrics or tabs is for that
+section only, and only for the chords it lists:
+
+````
+## Chorus
+
+```piano
+Am7      top C5
+```
+
+```text
+Am7            D
+Here it goes up
+```
+````
+
+The chord panel shows such a voicing on the chord's card, under the section's name.
+A section with the same name further on doesn't take it over: repeat the block there.
+A block anywhere else (above the first section, or in a section of its own) is for the
+whole song.
 
 Chords not in a block get a top note as close as possible to the previous chord's
 (in D4–D5), going through the song in the order the chords first appear. That keeps

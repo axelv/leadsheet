@@ -133,22 +133,37 @@ export function parseNote(s: string): number | null {
 /** A ```piano line: the top note to voice the chord under, or every note to play. */
 export type PianoSpec = { name: string; top: number } | { name: string; notes: number[] };
 
+/** A lead note; without an octave ("F#") it is the one in D4..D5, for D the one nearest `near`. */
+function parseTop(s: string, near: number): number | null {
+  const exact = parseNote(s);
+  if (exact !== null) return exact;
+  const pitch = parseNote(`${s}4`);
+  if (pitch === null) return null;
+  const inRange = [pitch - 12, pitch, pitch + 12].filter((n) => n >= TOP_LOW && n <= TOP_HIGH);
+  return inRange.reduce((a, b) => (Math.abs(b - near) < Math.abs(a - near) ? b : a));
+}
+
 /**
  * ```piano blocks, one chord a line:
  *
  *   Am7      top E5           the chord voiced under E5
+ *   D7       top F#           the same, the octave chosen near the line before (D4 to D5)
  *   Cmaj7    E3 G3 B3 C4      exactly these notes
  *
  * Lines that are neither (a comment, a header) are ignored.
  */
 export function parsePianoBlock(text: string): PianoSpec[] {
   const specs: PianoSpec[] = [];
+  let prevTop = TOP_FIRST;
   for (const line of text.split('\n')) {
     const toks = line.trim().split(/\s+/);
     if (toks.length >= 3 && /^top:?$/i.test(toks[toks.length - 2])) {
-      const top = parseNote(toks[toks.length - 1]);
+      const top = parseTop(toks[toks.length - 1], prevTop);
       const name = toks.slice(0, -2).join(' ').replace(/:$/, '');
-      if (top !== null && name) specs.push({ name, top });
+      if (top !== null && name) {
+        specs.push({ name, top });
+        prevTop = top;
+      }
       continue;
     }
     let i = toks.length;
@@ -213,6 +228,11 @@ export function fixedVoicing(symbol: string, notes: number[]): PianoChord {
   return named([...notes].sort((a, b) => a - b), null, parse(symbol)?.spelling ?? SHARP);
 }
 
+/** A chord voiced as a ```piano line says; `concert` and `capo` as in voiceSong. */
+export function voiceSpec(concert: string, spec: PianoSpec, capo = 0): PianoChord | null {
+  return 'notes' in spec ? fixedVoicing(concert, spec.notes.map((n) => n + capo)) : voiceChord(concert, spec.top + capo);
+}
+
 /**
  * Voicings for a song's chords, in the order they first appear, by key.
  * `concert` is the chord as it sounds; a spec is written for the chord as
@@ -222,10 +242,7 @@ export function voiceSong(chords: { key: string; concert: string; spec?: PianoSp
   const out = new Map<string, PianoChord | null>();
   let prevTop: number | null = null;
   for (const c of chords) {
-    const v: PianoChord | null =
-      c.spec && 'notes' in c.spec
-        ? fixedVoicing(c.concert, c.spec.notes.map((n) => n + capo))
-        : voiceChord(c.concert, c.spec ? c.spec.top + capo : null, prevTop);
+    const v: PianoChord | null = c.spec ? voiceSpec(c.concert, c.spec, capo) : voiceChord(c.concert, null, prevTop);
     if (v) prevTop = v.notes[v.notes.length - 1];
     out.set(c.key, v);
   }

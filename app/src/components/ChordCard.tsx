@@ -1,4 +1,4 @@
-import { Show } from 'solid-js';
+import { For, Show } from 'solid-js';
 import { chordKey, transpose } from '../lib/chords';
 import { diagramSVG, shiftFrets, type Frets } from '../lib/guitar';
 import { keyboardSVG, type PianoChord } from '../lib/piano';
@@ -20,6 +20,8 @@ type Props = {
   standardShape?: boolean;
   /** How the piano plays it, at sounding pitch; null when it can't be worked out. */
   piano: PianoChord | null;
+  /** Sections that play it another way, with what they play. */
+  sections: { titles: string; piano: PianoChord }[];
   active: boolean;
   onHover: (key: string | null) => void;
 };
@@ -42,22 +44,7 @@ export function ChordCard(props: Props) {
           <ChordName chord={transpose(props.chord, props.shift)} />
         </span>
         <span class="notes">
-          <Show when={piano()}>
-            {(c) => (
-              <>
-                <Show when={c().bass !== null}>
-                  <span class="bassnote">{c().names[0]}</span> /{' '}
-                </Show>
-                {c()
-                  .names.slice(c().bass !== null ? 1 : 0, -1)
-                  .map((n) => `${n} `)
-                  .join('')}
-                <span class="topnote" title="Top note">
-                  {c().names[c().names.length - 1]}
-                </span>
-              </>
-            )}
-          </Show>
+          <Show when={piano()}>{(c) => <Notes chord={c()} />}</Show>
         </span>
       </div>
       <Show when={props.capoOn && piano()}>
@@ -73,6 +60,22 @@ export function ChordCard(props: Props) {
           </div>
         )}
       </Show>
+      <For each={props.sections}>
+        {(s) => (
+          <div class="secv">
+            <div class="sectop">
+              <span>{s.titles}</span>
+              <span class="notes">
+                <Notes chord={s.piano} />
+              </span>
+            </div>
+            <div class="instr">
+              <Markup class="kbdwrap" html={keyboardSVG(s.piano)} />
+              <PlayButton label={`Play on piano, as in ${s.titles}`} onPlay={() => playPiano(s.piano.notes, s.piano.bass)} />
+            </div>
+          </div>
+        )}
+      </For>
       <Show when={frets() !== undefined}>
         <Show when={frets()} fallback={<div class="gwrap unplayable">This shape doesn’t fit below the capo.</div>}>
           {(f) => (
@@ -87,6 +90,24 @@ export function ChordCard(props: Props) {
         </Show>
       </Show>
     </div>
+  );
+}
+
+/** The notes of a voicing, low to high, the bass and the top note marked. */
+function Notes(props: { chord: PianoChord }) {
+  return (
+    <>
+      <Show when={props.chord.bass !== null}>
+        <span class="bassnote">{props.chord.names[0]}</span> /{' '}
+      </Show>
+      {props.chord.names
+        .slice(props.chord.bass !== null ? 1 : 0, -1)
+        .map((n) => `${n} `)
+        .join('')}
+      <span class="topnote" title="Top note">
+        {props.chord.names[props.chord.names.length - 1]}
+      </span>
+    </>
   );
 }
 
