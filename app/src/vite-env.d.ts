@@ -8,3 +8,6 @@ interface ImportMetaEnv {
   /** Public Cloud Storage bucket with "my sounds", played by default (see .env.example and mysounds.ts). */
   readonly VITE_SAMPLES_BUCKET?: string;
 }
+
+/** The deployed commit and when it was built (see vite.config.ts); null in dev and local builds. */
+declare const __VERSION__: { commit: string; url: string; built: string } | null;

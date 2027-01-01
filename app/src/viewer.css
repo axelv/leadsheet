@@ -74,6 +74,8 @@ pre.tab { font-size: .85rem; }
 /* side panel */
 .panel { min-height: 0; overflow-y: auto; background: var(--panel); padding: 1rem .9rem 2rem; }
 .panel h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .07em; color: #6b6b66; margin: 0 0 .5rem; }
+.panel .version { font-size: .72rem; color: #6b6b66; margin: 1.1rem 0 0; }
+.panel .version a { color: inherit; }
 .ctl { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: .7rem .75rem .75rem; margin-bottom: 1.1rem; }
 .ctl + .ctl { margin-top: -.5rem; }
 .ctl .row { display: flex; align-items: center; gap: .5rem; }

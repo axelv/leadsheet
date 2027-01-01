@@ -24,7 +24,9 @@ const TOGGLES: [ViewKey, string][] = [
   ['piano', 'Piano'],
 ];
 
-/** The side panel: capo, view switches, and a card per chord in the song. */
+const builtAt = __VERSION__ && new Date(__VERSION__.built).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** The side panel: capo, view switches, a card per chord in the song, and the app's version. */
 export function ChordPanel(props: Props) {
   // fetch the Faust instruments once the page has settled, so the first play is quick
   onSettled(() => {
@@ -122,6 +124,19 @@ export function ChordPanel(props: Props) {
           </Show>
         </div>
       </Show>
+
+      <p class="version">
+        {__VERSION__ ? (
+          <>
+            Version {builtAt} ·{' '}
+            <a href={__VERSION__.url} target="_blank" rel="noreferrer">
+              {__VERSION__.commit}
+            </a>
+          </>
+        ) : (
+          'Development version'
+        )}
+      </p>
     </aside>
   );
 }
